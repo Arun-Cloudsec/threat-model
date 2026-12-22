@@ -1,0 +1,2039 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ThreatAI classic — AI 6-phase threat modeling</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+/* ── Reset & Base ── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#07090F;
+  --s1:#0D111C;
+  --s2:#121825;
+  --s3:#18202F;
+  --s4:#1F2A3E;
+  --border:#1F2A3E;
+  --border2:#2E3F5C;
+  --border3:#3D5478;
+  --text:#D8E0EE;
+  --text2:#7A8BAA;
+  --text3:#3D4F6A;
+  --cyan:#0AF;
+  --cyan2:#0088CC;
+  --cyanglow:rgba(0,170,255,.08);
+  --red:#F0404A;
+  --reddim:rgba(240,64,74,.12);
+  --amber:#F0A500;
+  --amberdim:rgba(240,165,0,.1);
+  --green:#00CC70;
+  --greendim:rgba(0,204,112,.1);
+  --purple:#9B5CF6;
+  --orange:#F07020;
+  --font-head:'Syne',sans-serif;
+  --font-body:'DM Sans',sans-serif;
+  --font-mono:'IBM Plex Mono',monospace;
+}
+
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--font-body);font-size:14px}
+
+/* ── Layout ── */
+.app{display:flex;height:100vh;overflow:hidden}
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden;position:relative}
+.page{display:none;flex-direction:column;position:absolute;top:56px;left:0;right:0;bottom:0}
+.page.active{display:flex}
+.scroll{flex:1;overflow-y:auto;padding:28px 32px}
+.scroll::-webkit-scrollbar{width:5px}
+.scroll::-webkit-scrollbar-track{background:transparent}
+.scroll::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+.scroll::-webkit-scrollbar-thumb:hover{background:var(--border3)}
+
+/* ── Sidebar ── */
+.sidebar{
+  width:272px;min-width:272px;
+  background:var(--s1);
+  border-right:1px solid var(--border);
+  display:flex;flex-direction:column;
+  overflow:hidden;
+  transition:width .25s,min-width .25s;
+}
+.sidebar.collapsed{width:0;min-width:0;border-right:none}
+
+.sb-brand{
+  padding:18px 16px 14px;
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:10px;
+}
+.sb-icon{
+  width:34px;height:34px;
+  background:linear-gradient(135deg,var(--cyan),var(--cyan2));
+  border-radius:8px;
+  display:flex;align-items:center;justify-content:center;
+  color:#07090F;flex-shrink:0;
+}
+.sb-title{font-family:var(--font-head);font-size:16px;font-weight:800;letter-spacing:-.4px;line-height:1}
+.sb-title span{color:var(--cyan)}
+.sb-sub{font-size:10px;color:var(--text3);margin-top:2px;letter-spacing:.02em}
+
+/* ── API Key Section ── */
+.api-section{
+  padding:14px 16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(180deg,rgba(0,170,255,.04) 0%,transparent 100%);
+}
+.api-label{
+  display:flex;align-items:center;justify-content:space-between;
+  font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--text3);margin-bottom:7px;
+}
+.api-dot{
+  width:7px;height:7px;border-radius:50%;
+  background:var(--text3);
+  transition:background .3s,box-shadow .3s;
+}
+.api-dot.ok{background:var(--green);box-shadow:0 0 6px var(--green)}
+.api-dot.err{background:var(--red)}
+.api-input-wrap{position:relative}
+.api-input-wrap input{
+  width:100%;background:var(--s2);
+  border:1px solid var(--border2);
+  border-radius:7px;padding:8px 34px 8px 10px;
+  color:var(--text);font-size:12px;font-family:var(--font-mono);
+  outline:none;transition:border-color .2s,box-shadow .2s;
+}
+.api-input-wrap input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px var(--cyanglow)}
+.api-input-wrap input::placeholder{color:var(--text3);font-family:var(--font-body)}
+.api-toggle{
+  position:absolute;right:8px;top:50%;transform:translateY(-50%);
+  background:none;border:none;color:var(--text3);cursor:pointer;font-size:13px;
+  padding:2px;transition:color .15s;
+}
+.api-toggle:hover{color:var(--text)}
+.api-status{font-size:10px;color:var(--text3);margin-top:5px;transition:color .3s;line-height:1.4}
+.api-status.ok{color:var(--green)}
+.api-status.err{color:var(--red)}
+.api-link{font-size:10px;color:var(--cyan);text-decoration:none;display:inline-block;margin-top:4px;opacity:.7;transition:opacity .15s}
+.api-link:hover{opacity:1}
+
+/* ── Navigation ── */
+.sb-nav{flex:1;overflow-y:auto;padding:10px 8px}
+.sb-nav::-webkit-scrollbar{display:none}
+.nav-label{font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text3);padding:8px 8px 4px}
+.nav-item{
+  display:flex;align-items:center;gap:8px;
+  width:100%;padding:8px 10px;
+  border-radius:7px;border:none;
+  background:none;color:var(--text2);
+  font-family:var(--font-body);font-size:12px;font-weight:500;
+  cursor:pointer;transition:all .15s;text-align:left;
+  margin-bottom:1px;
+}
+.nav-item:hover{background:var(--s2);color:var(--text)}
+.nav-item.active{background:var(--cyanglow);color:var(--cyan);border:1px solid rgba(0,170,255,.15)}
+.nav-item svg{flex-shrink:0;opacity:.7}
+.nav-item.active svg{opacity:1}
+.nav-badge{margin-left:auto;font-size:9px;font-weight:700;background:var(--red);color:#fff;padding:1px 6px;border-radius:99px}
+.nav-sep{height:1px;background:var(--border);margin:6px 8px}
+
+/* History items */
+.hist-item{
+  display:flex;align-items:center;gap:8px;
+  padding:8px 10px;border-radius:7px;cursor:pointer;
+  border:1px solid transparent;transition:all .15s;
+  margin-bottom:1px;
+}
+.hist-item:hover{background:var(--s2);border-color:var(--border)}
+.hist-item.active{background:var(--cyanglow);border-color:rgba(0,170,255,.15)}
+.hist-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.hist-name{font-size:12px;font-weight:500;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text2)}
+.hist-item.active .hist-name{color:var(--cyan)}
+.hist-meta{font-size:10px;color:var(--text3)}
+.hist-del{font-size:11px;color:var(--text3);padding:2px 5px;border-radius:4px;opacity:0;cursor:pointer;transition:opacity .15s,color .15s;flex-shrink:0}
+.hist-item:hover .hist-del{opacity:1}
+.hist-del:hover{color:var(--red)}
+
+.sb-foot{padding:8px;border-top:1px solid var(--border)}
+.foot-btn{
+  display:flex;align-items:center;gap:7px;
+  width:100%;padding:7px 10px;border-radius:7px;
+  border:none;background:none;color:var(--text3);
+  font-family:var(--font-body);font-size:12px;cursor:pointer;
+  transition:all .15s;
+}
+.foot-btn:hover{background:var(--reddim);color:var(--red)}
+
+/* ── Topbar ── */
+.topbar{
+  height:56px;background:var(--s1);
+  border-bottom:1px solid var(--border);
+  padding:0 20px;
+  display:flex;align-items:center;gap:12px;
+  flex-shrink:0;position:relative;z-index:10;
+}
+.menu-btn{
+  background:none;border:none;color:var(--text2);
+  cursor:pointer;padding:6px;border-radius:6px;
+  transition:all .15s;display:flex;align-items:center;
+}
+.menu-btn:hover{background:var(--s2);color:var(--text)}
+.page-title{font-family:var(--font-head);font-size:16px;font-weight:700;flex:1;letter-spacing:-.2px}
+.tb-right{display:flex;align-items:center;gap:10px}
+.live-badge{
+  font-size:10px;font-weight:700;font-family:var(--font-mono);
+  padding:3px 10px;border-radius:99px;
+  color:var(--green);border:1px solid rgba(0,204,112,.3);
+  background:var(--greendim);
+  animation:pulse 2s ease-in-out infinite;
+}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.6}}
+.export-btn{
+  display:flex;align-items:center;gap:6px;
+  padding:7px 14px;border-radius:7px;
+  background:var(--cyanglow);border:1px solid rgba(0,170,255,.25);
+  color:var(--cyan);font-size:12px;font-weight:600;
+  cursor:pointer;transition:all .2s;font-family:var(--font-body);
+}
+.export-btn:hover{background:rgba(0,170,255,.15);border-color:rgba(0,170,255,.4)}
+
+/* ── Form Sections ── */
+.form-grid{max-width:860px;margin:0 auto}
+.form-section{
+  background:var(--s1);border:1px solid var(--border);
+  border-radius:14px;padding:24px;margin-bottom:16px;
+}
+.section-head{display:flex;align-items:flex-start;gap:14px;margin-bottom:22px}
+.section-num{
+  font-family:var(--font-mono);font-size:11px;font-weight:500;
+  color:var(--cyan);background:var(--cyanglow);
+  border:1px solid rgba(0,170,255,.2);
+  border-radius:6px;padding:4px 9px;flex-shrink:0;margin-top:1px;
+}
+.section-title{font-family:var(--font-head);font-size:15px;font-weight:700;margin-bottom:2px}
+.section-sub{font-size:12px;color:var(--text2)}
+
+.field{margin-bottom:14px}
+.field:last-child{margin-bottom:0}
+.field label{
+  display:block;font-size:11px;font-weight:600;
+  color:var(--text2);margin-bottom:6px;
+  letter-spacing:.05em;text-transform:uppercase;
+}
+.field .hint{color:var(--text3);text-transform:none;font-weight:400;margin-left:4px}
+.field .req{color:var(--cyan)}
+.field input,.field select,.field textarea{
+  width:100%;background:var(--s2);
+  border:1px solid var(--border);border-radius:8px;
+  padding:10px 13px;color:var(--text);
+  font-size:13px;font-family:var(--font-body);
+  outline:none;transition:border-color .2s,box-shadow .2s;
+}
+.field input:focus,.field select:focus,.field textarea:focus{
+  border-color:var(--cyan);box-shadow:0 0 0 3px var(--cyanglow);
+}
+.field input::placeholder,.field textarea::placeholder{color:var(--text3)}
+.field select option{background:var(--s2)}
+.field textarea{resize:vertical;min-height:80px;line-height:1.6}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+/* ── Tag checkboxes ── */
+.tag-group{display:flex;flex-wrap:wrap;gap:7px;margin-top:4px}
+.tag{
+  display:flex;align-items:center;gap:6px;
+  padding:5px 12px;border-radius:99px;cursor:pointer;
+  font-size:11px;font-weight:500;color:var(--text2);
+  background:var(--s2);border:1px solid var(--border);
+  transition:all .15s;user-select:none;
+}
+.tag input{position:absolute;opacity:0;width:0;height:0}
+.tag:hover{border-color:var(--border2);color:var(--text)}
+.tag.on{
+  background:var(--cyanglow);
+  border-color:rgba(0,170,255,.35);
+  color:var(--cyan);
+}
+.tag::before{
+  content:'';width:6px;height:6px;border-radius:50%;
+  background:var(--border2);transition:background .15s;flex-shrink:0;
+}
+.tag.on::before{background:var(--cyan)}
+
+/* ── Upload Zone ── */
+.upload-zone{
+  border:1.5px dashed var(--border2);border-radius:10px;
+  padding:24px;text-align:center;cursor:pointer;
+  position:relative;transition:all .2s;background:var(--s2);
+}
+.upload-zone:hover,.upload-zone.drag{
+  border-color:var(--cyan);background:var(--cyanglow);
+}
+.upload-zone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.upload-icon{color:var(--text3);margin-bottom:8px;transition:color .2s}
+.upload-zone:hover .upload-icon{color:var(--cyan)}
+.upload-text{font-size:13px;color:var(--text2);font-weight:500}
+.upload-hint{font-size:11px;color:var(--text3);margin-top:3px;font-family:var(--font-mono)}
+
+.file-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{
+  display:flex;align-items:center;gap:6px;
+  padding:4px 10px;background:var(--s3);
+  border:1px solid var(--border2);border-radius:99px;
+  font-size:11px;color:var(--text2);
+}
+.chip-del{cursor:pointer;color:var(--text3);font-size:12px;transition:color .15s}
+.chip-del:hover{color:var(--red)}
+
+/* ── Launch Bar ── */
+.launch-bar{
+  display:flex;align-items:center;gap:10px;
+  padding:6px 0 28px;flex-wrap:wrap;
+}
+.launch-btn{
+  display:flex;align-items:center;gap:8px;
+  padding:12px 28px;border-radius:9px;
+  background:linear-gradient(135deg,var(--cyan),var(--cyan2));
+  color:#07090F;font-size:14px;font-weight:700;
+  border:none;cursor:pointer;font-family:var(--font-head);
+  letter-spacing:.02em;transition:all .2s;
+}
+.launch-btn:hover{opacity:.9;transform:translateY(-1px);box-shadow:0 8px 24px rgba(0,170,255,.25)}
+.launch-btn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+.clear-btn{
+  padding:12px 20px;border-radius:9px;
+  background:none;border:1px solid var(--border);color:var(--text2);
+  font-size:13px;cursor:pointer;font-family:var(--font-body);
+  transition:all .2s;
+}
+.clear-btn:hover{border-color:var(--border2);color:var(--text);background:var(--s2)}
+.launch-err{font-size:12px;color:var(--red)}
+
+/* ── Progress Card ── */
+.progress-card{
+  background:var(--s1);border:1px solid var(--border);
+  border-radius:14px;padding:32px;
+  display:flex;align-items:center;gap:24px;
+  margin-bottom:16px;
+}
+.progress-spinner{
+  width:48px;height:48px;border-radius:50%;flex-shrink:0;
+  border:3px solid var(--border);border-top-color:var(--cyan);
+  animation:spin .85s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.progress-info{flex:1}
+.progress-title{font-family:var(--font-head);font-size:15px;font-weight:700;margin-bottom:4px}
+.progress-phase{font-size:12px;color:var(--cyan);font-family:var(--font-mono);margin-bottom:10px;animation:fade 1.5s ease-in-out infinite}
+@keyframes fade{0%,100%{opacity:.5}50%{opacity:1}}
+.progress-bar-wrap{background:var(--s3);border-radius:4px;height:5px;overflow:hidden;margin-bottom:5px}
+.progress-bar{height:100%;border-radius:4px;background:linear-gradient(90deg,var(--cyan),var(--cyan2));transition:width .5s ease;width:0%}
+.progress-pct{font-size:11px;color:var(--text3);font-family:var(--font-mono)}
+
+/* ── Report Page ── */
+.report-hero{
+  background:var(--s1);border:1px solid var(--border);
+  border-radius:14px;padding:24px;margin-bottom:16px;
+  display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap;
+}
+.risk-ring{display:flex;flex-direction:column;align-items:center;gap:5px;flex-shrink:0}
+.risk-num{
+  width:76px;height:76px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--font-head);font-size:24px;font-weight:800;
+  border:3px solid;
+}
+.risk-num.critical{border-color:var(--red);color:var(--red);background:var(--reddim)}
+.risk-num.high{border-color:var(--amber);color:var(--amber);background:var(--amberdim)}
+.risk-num.medium{border-color:var(--orange);color:var(--orange);background:rgba(240,112,32,.12)}
+.risk-num.low{border-color:#60A5FA;color:#60A5FA;background:rgba(96,165,250,.12)}
+.risk-lbl{font-size:9px;font-weight:700;font-family:var(--font-mono);letter-spacing:.1em;text-transform:uppercase}
+.hero-info{flex:1;min-width:200px}
+.hero-name{font-family:var(--font-head);font-size:20px;font-weight:800;margin-bottom:4px}
+.hero-meta{font-size:12px;color:var(--text2);margin-bottom:10px}
+.hero-summary{font-size:13px;color:var(--text2);line-height:1.65;margin-bottom:12px}
+.hero-tags{display:flex;flex-wrap:wrap;gap:5px}
+.comp-tag{
+  font-size:10px;font-weight:600;padding:2px 9px;border-radius:99px;border:1px solid;
+}
+.hero-actions{display:flex;gap:8px;flex-shrink:0}
+
+/* ── Stats Grid ── */
+.stats-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px}
+.stat-card{
+  background:var(--s1);border:1px solid var(--border);
+  border-radius:10px;padding:14px;text-align:center;
+}
+.stat-val{font-family:var(--font-head);font-size:28px;font-weight:800;line-height:1;margin-bottom:4px}
+.stat-lbl{font-size:10px;color:var(--text2);font-weight:500;letter-spacing:.04em}
+
+/* ── Section Cards ── */
+.report-section{
+  background:var(--s1);border:1px solid var(--border);
+  border-radius:14px;padding:20px;margin-bottom:14px;
+}
+.report-section-title{
+  font-family:var(--font-head);font-size:12px;font-weight:700;
+  color:var(--text2);letter-spacing:.07em;text-transform:uppercase;
+  margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;
+}
+.report-section-title span{font-size:11px;font-weight:400;color:var(--text3);text-transform:none;font-family:var(--font-body)}
+
+/* ── Threat Cards ── */
+.threat-card{
+  background:var(--s2);border:1px solid var(--border);
+  border-radius:10px;margin-bottom:8px;overflow:hidden;
+  transition:border-color .2s;
+}
+.threat-card:hover{border-color:var(--border2)}
+.threat-header{
+  display:flex;align-items:center;gap:10px;
+  padding:12px 14px;cursor:pointer;
+}
+.threat-body{
+  display:none;padding:0 14px 14px;
+  border-top:1px solid var(--border);
+}
+.threat-body.open{display:block}
+.t-id{font-family:var(--font-mono);font-size:10px;color:var(--text3);flex-shrink:0;min-width:44px}
+.t-title{font-size:13px;font-weight:600;flex:1}
+.t-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px}
+.t-chevron{flex-shrink:0;color:var(--text3);transition:transform .2s}
+.sev{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;font-size:10px;font-weight:700;letter-spacing:.04em}
+.sev-critical{background:rgba(240,64,74,.2);color:#F0404A;border:1px solid rgba(240,64,74,.3)}
+.sev-high{background:rgba(240,165,0,.2);color:#F0A500;border:1px solid rgba(240,165,0,.3)}
+.sev-medium{background:rgba(240,112,32,.2);color:#F07020;border:1px solid rgba(240,112,32,.3)}
+.sev-low{background:rgba(96,165,250,.2);color:#60A5FA;border:1px solid rgba(96,165,250,.3)}
+.sev-info{background:rgba(122,139,170,.15);color:#7A8BAA;border:1px solid rgba(122,139,170,.2)}
+.stride-badge{
+  font-size:10px;background:var(--s3);border:1px solid var(--border);
+  border-radius:4px;padding:1px 7px;color:var(--text2);
+  font-family:var(--font-mono);
+}
+.priority-badge{
+  font-size:9px;font-weight:700;padding:2px 8px;
+  border-radius:99px;border:1px solid;letter-spacing:.04em;
+}
+
+/* Threat body grid */
+.t-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.t-field-label{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px}
+.t-field-val{font-size:12px;color:var(--text2);line-height:1.6}
+.t-full{grid-column:span 2}
+.dread-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.dread-item{flex:1;min-width:65px}
+.dread-lbl{font-size:10px;color:var(--text3);margin-bottom:2px;display:flex;justify-content:space-between}
+.dread-track{height:4px;background:var(--s3);border-radius:2px;overflow:hidden}
+.dread-fill{height:100%;border-radius:2px;transition:width .5s}
+.mitre-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.mitre-chip{font-size:10px;background:var(--s3);border:1px solid var(--border2);border-radius:4px;padding:1px 7px;font-family:var(--font-mono);color:var(--text2)}
+.comp-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.comp-chip{font-size:10px;color:var(--cyan);background:var(--cyanglow);border:1px solid rgba(0,170,255,.2);border-radius:99px;padding:1px 8px}
+
+/* ── Tables ── */
+.table-wrap{overflow-x:auto;border-radius:10px;border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse}
+th{font-size:10px;font-weight:700;color:var(--text3);text-align:left;padding:8px 12px;border-bottom:1px solid var(--border);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;background:var(--s2)}
+td{padding:9px 12px;border-bottom:1px solid rgba(31,42,62,.5);font-size:12px;vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(18,24,37,.5)}
+
+/* ── STRIDE bars ── */
+.stride-grid{display:flex;gap:12px;flex-wrap:wrap}
+.stride-bar{flex:1;min-width:100px}
+.stride-bar-head{display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px}
+.stride-bar-name{color:var(--text2);font-weight:500}
+.stride-bar-count{font-family:var(--font-mono);font-size:11px}
+.stride-bar-track{height:5px;background:var(--s3);border-radius:3px;overflow:hidden}
+.stride-bar-fill{height:100%;border-radius:3px;transition:width .8s ease}
+
+/* ── Cloud & controls ── */
+.cloud-finding{padding:8px 12px;border-radius:7px;font-size:12px;color:var(--text2);margin-bottom:5px;line-height:1.5}
+.cloud-finding.warn{background:var(--reddim);border:1px solid rgba(240,64,74,.2)}
+.cloud-finding.gap{background:var(--amberdim);border:1px solid rgba(240,165,0,.15)}
+.cloud-finding.rec{background:var(--greendim);border:1px solid rgba(0,204,112,.15)}
+.control-item{display:flex;gap:10px;padding:10px 12px;background:var(--s2);border:1px solid var(--border);border-radius:8px;margin-bottom:6px}
+.control-priority{flex-shrink:0;padding-top:2px}
+.control-body{flex:1}
+.control-name{font-size:12px;font-weight:600;margin-bottom:3px}
+.control-desc{font-size:11px;color:var(--text2)}
+.control-tags{font-size:10px;color:var(--text3);margin-top:4px}
+
+/* ── PASTA ── */
+.pasta-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pasta-cell{background:var(--s2);border:1px solid var(--border);border-radius:8px;padding:12px}
+.pasta-label{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}
+.pasta-item{font-size:11px;color:var(--text2);margin-bottom:3px;padding-left:10px;position:relative}
+.pasta-item::before{content:'·';position:absolute;left:0;color:var(--text3)}
+
+/* ── Exec recs ── */
+.exec-rec{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)}
+.exec-rec:last-child{border-bottom:none}
+.exec-num{font-family:var(--font-mono);color:var(--cyan);font-weight:600;min-width:22px;font-size:12px}
+.exec-text{font-size:12px;color:var(--text2);line-height:1.6}
+
+/* ── Export Modal ── */
+.modal-bg{
+  position:fixed;inset:0;background:rgba(7,9,15,.85);
+  display:none;align-items:center;justify-content:center;
+  z-index:500;backdrop-filter:blur(6px);
+}
+.modal-bg.open{display:flex}
+.modal{
+  background:var(--s1);border:1px solid var(--border2);
+  border-radius:16px;padding:24px;width:90%;max-width:440px;
+}
+.modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.modal-title{font-family:var(--font-head);font-size:17px;font-weight:800}
+.modal-close{background:none;border:none;color:var(--text3);font-size:18px;cursor:pointer;padding:2px;transition:color .15s}
+.modal-close:hover{color:var(--text)}
+.modal-name{font-size:12px;color:var(--text3);margin-bottom:16px}
+.export-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.exp-card{
+  display:flex;flex-direction:column;align-items:center;gap:6px;
+  padding:16px 10px;background:var(--s2);
+  border:1px solid var(--border);border-radius:10px;
+  cursor:pointer;transition:all .2s;font-family:var(--font-body);
+}
+.exp-card:hover{background:var(--s3);transform:translateY(-1px)}
+.exp-icon{font-size:24px}
+.exp-label{font-size:12px;font-weight:700;color:var(--text)}
+.exp-sub{font-size:10px;color:var(--text3)}
+.exp-card.pdf:hover{border-color:rgba(240,112,32,.5)}
+.exp-card.word:hover{border-color:rgba(155,92,246,.5)}
+.exp-card.ppt:hover{border-color:rgba(240,165,0,.5)}
+.exp-card.excel:hover{border-color:rgba(0,204,112,.5)}
+.modal-divider{height:1px;background:var(--border);margin-bottom:12px}
+.backup-btn{
+  display:flex;align-items:center;gap:7px;width:100%;
+  padding:9px 14px;border-radius:8px;
+  background:var(--s2);border:1px solid var(--border);
+  color:var(--text2);font-size:12px;font-weight:500;
+  cursor:pointer;transition:all .15s;font-family:var(--font-body);
+}
+.backup-btn:hover{border-color:var(--border2);color:var(--text)}
+
+/* ── Toast ── */
+#toast-container{position:fixed;bottom:20px;right:20px;display:flex;flex-direction:column;gap:8px;z-index:9999}
+.toast{
+  padding:10px 16px;border-radius:9px;font-size:12px;font-weight:500;
+  border:1px solid;animation:toastIn .3s ease;min-width:220px;
+  backdrop-filter:blur(8px);
+}
+@keyframes toastIn{from{transform:translateY(8px);opacity:0}to{transform:translateY(0);opacity:1}}
+.toast.ok{background:rgba(0,204,112,.12);color:var(--green);border-color:rgba(0,204,112,.25)}
+.toast.err{background:rgba(240,64,74,.12);color:var(--red);border-color:rgba(240,64,74,.25)}
+.toast.info{background:var(--cyanglow);color:var(--cyan);border-color:rgba(0,170,255,.25)}
+
+/* ── Responsive ── */
+@media(max-width:900px){
+  .stats-grid{grid-template-columns:repeat(3,1fr)}
+  .t-grid{grid-template-columns:1fr}
+  .t-full{grid-column:span 1}
+  .pasta-grid{grid-template-columns:1fr}
+  .field-row{grid-template-columns:1fr}
+}
+@media(max-width:600px){
+  .stats-grid{grid-template-columns:repeat(2,1fr)}
+  .scroll{padding:16px}
+}
+
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ── SIDEBAR ── -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sb-brand">
+      <div class="sb-icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2L4 6v6c0 5.55 3.84 10.74 8 12 4.16-1.26 8-6.45 8-12V6L12 2z"/></svg>
+      </div>
+      <div>
+        <div class="sb-title">Threat<span>AI</span></div>
+        <div class="sb-sub">Threat Modeling Agent</div>
+      </div>
+    </div>
+
+    <!-- API Key Section -->
+    <div class="api-section" id="api-section">
+      <div class="api-label">
+        <span>Anthropic API Key</span>
+        <div class="api-dot" id="api-dot"></div>
+      </div>
+      <div class="api-input-wrap">
+        <input type="password" id="api-key" placeholder="sk-ant-api03-..." autocomplete="off" oninput="handleKeyInput(this.value)">
+        <button class="api-toggle" onclick="toggleKeyVisibility()" title="Show/hide key">👁</button>
+      </div>
+      <div class="api-status" id="api-status">Enter your API key to get started</div>
+      <a class="api-link" href="https://console.anthropic.com/settings/keys" target="_blank">↗ Get key at console.anthropic.com</a>
+    </div>
+
+    <nav class="sb-nav">
+      <div class="nav-label">Workspace</div>
+      <button class="nav-item active" id="nav-new" onclick="showPage('new')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        New Threat Model
+      </button>
+      <button class="nav-item" id="nav-report" onclick="showPage('report')" style="display:none">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="3"/></svg>
+        Current Report
+        <span class="nav-badge" id="threat-count" style="display:none"></span>
+      </button>
+      <div class="nav-sep"></div>
+      <div class="nav-label">History <span id="hist-count"></span></div>
+      <div id="history-list"></div>
+    </nav>
+
+    <div class="sb-foot">
+      <button class="foot-btn" onclick="confirmClearAll()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+        Clear History
+      </button>
+    </div>
+  </aside>
+
+  <!-- ── MAIN ── -->
+  <main class="main">
+
+    <!-- Topbar -->
+    <div class="topbar">
+      <button class="menu-btn" onclick="toggleSidebar()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <h1 class="page-title" id="page-title">New Threat Model</h1>
+      <div class="tb-right">
+        <span class="live-badge">● AI Agent</span>
+        <button class="export-btn" id="export-btn" onclick="openExportModal()" style="display:none">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export
+        </button>
+      </div>
+    </div>
+
+    <!-- ══ PAGE: NEW ══ -->
+    <div class="page active" id="page-new">
+      <div class="scroll">
+        <div class="form-grid">
+
+          <!-- Section 1: System Info -->
+          <div class="form-section">
+            <div class="section-head">
+              <div class="section-num">01</div>
+              <div>
+                <div class="section-title">System Information</div>
+                <div class="section-sub">Describe your system — the more detail, the more accurate the threat model</div>
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label>System / Project Name <span class="req">*</span></label>
+                <input id="f-name" type="text" placeholder="e.g. PaymentHub API v3">
+              </div>
+              <div class="field">
+                <label>Application Type</label>
+                <select id="f-type">
+                  <option value="web_app">Web Application</option>
+                  <option value="api">REST / GraphQL API</option>
+                  <option value="microservices">Microservices Architecture</option>
+                  <option value="mobile_app">Mobile Application</option>
+                  <option value="cloud_infra">Cloud Infrastructure</option>
+                  <option value="ai_ml">AI / ML Platform</option>
+                  <option value="iot">IoT / Embedded System</option>
+                  <option value="data_pipeline">Data Pipeline</option>
+                  <option value="enterprise">Enterprise Application</option>
+                </select>
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label>Authentication Method</label>
+                <select id="f-auth">
+                  <option value="oauth2">OAuth 2.0 / OIDC</option>
+                  <option value="jwt">JWT / Bearer Tokens</option>
+                  <option value="saml">SAML / SSO</option>
+                  <option value="api_key">API Keys</option>
+                  <option value="mfa">MFA Enforced</option>
+                  <option value="basic">Basic Auth / Sessions</option>
+                  <option value="none">No Authentication</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Deployment Environment</label>
+                <select id="f-env">
+                  <option value="azure">Microsoft Azure</option>
+                  <option value="aws">Amazon AWS</option>
+                  <option value="gcp">Google Cloud Platform</option>
+                  <option value="multi_cloud">Multi-Cloud</option>
+                  <option value="hybrid">Hybrid Cloud</option>
+                  <option value="on_prem">On-Premises</option>
+                  <option value="saas">SaaS / Multi-Tenant</option>
+                  <option value="k8s">Kubernetes / Containerized</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label>Architecture Description <span class="hint">— components, data flows, integrations, users, sensitive data</span></label>
+              <textarea id="f-desc" rows="5" placeholder="e.g. Multi-tenant SaaS HR platform. React frontend → Node.js REST API → PostgreSQL (per-tenant DB). Integrates with Okta SSO, Stripe payments, SendGrid. Deployed on Azure AKS. External internet users + internal admin via VPN. Handles employee PII, payroll data, performance reviews."></textarea>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label>Assets to Protect <span class="hint">comma-separated</span></label>
+                <input id="f-assets" type="text" placeholder="User PII, Payment data, API keys, Session tokens">
+              </div>
+              <div class="field">
+                <label>Trust Boundaries</label>
+                <input id="f-boundaries" type="text" placeholder="Internet → WAF → API Gateway → DB">
+              </div>
+            </div>
+            <div class="field">
+              <label>Existing Security Controls <span class="hint">what's already in place?</span></label>
+              <textarea id="f-controls" rows="2" placeholder="e.g. WAF (Azure Front Door), TLS 1.3, AES-256 encryption at rest, RBAC, secrets in Azure Key Vault, SOC monitoring 24/7"></textarea>
+            </div>
+          </div>
+
+          <!-- Section 2: Frameworks -->
+          <div class="form-section">
+            <div class="section-head">
+              <div class="section-num">02</div>
+              <div>
+                <div class="section-title">Frameworks & Compliance</div>
+                <div class="section-sub">Select methodologies and regulatory frameworks to apply</div>
+              </div>
+            </div>
+            <div class="field">
+              <label>Threat Modeling Methodologies</label>
+              <div class="tag-group" id="fw-group">
+                <label class="tag on"><input type="checkbox" checked value="STRIDE">STRIDE</label>
+                <label class="tag on"><input type="checkbox" checked value="DREAD">DREAD Scoring</label>
+                <label class="tag on"><input type="checkbox" checked value="PASTA">PASTA</label>
+                <label class="tag"><input type="checkbox" value="LINDDUN">LINDDUN Privacy</label>
+                <label class="tag"><input type="checkbox" value="ATTACK_TREE">Attack Trees</label>
+                <label class="tag"><input type="checkbox" value="MITRE">MITRE ATT&CK</label>
+              </div>
+            </div>
+            <div class="field">
+              <label>Compliance & Regulatory</label>
+              <div class="tag-group" id="comp-group">
+                <label class="tag on"><input type="checkbox" checked value="ISO27001">ISO 27001</label>
+                <label class="tag on"><input type="checkbox" checked value="NIST_CSF">NIST CSF</label>
+                <label class="tag"><input type="checkbox" value="PCI_DSS">PCI-DSS</label>
+                <label class="tag"><input type="checkbox" value="GDPR">GDPR</label>
+                <label class="tag"><input type="checkbox" value="SOC2">SOC 2</label>
+                <label class="tag"><input type="checkbox" value="HIPAA">HIPAA</label>
+                <label class="tag"><input type="checkbox" value="CSA_CCM">CSA CCM</label>
+                <label class="tag"><input type="checkbox" value="CIS">CIS Controls</label>
+                <label class="tag"><input type="checkbox" value="OWASP">OWASP Top 10</label>
+              </div>
+            </div>
+            <div class="field">
+              <label>Cloud Security Checks</label>
+              <div class="tag-group" id="cloud-group">
+                <label class="tag on"><input type="checkbox" checked value="IAM">IAM Best Practices</label>
+                <label class="tag on"><input type="checkbox" checked value="NETWORK">Network Segmentation</label>
+                <label class="tag on"><input type="checkbox" checked value="DATA">Data Protection</label>
+                <label class="tag"><input type="checkbox" value="LOGGING">Audit Logging</label>
+                <label class="tag"><input type="checkbox" value="SUPPLY_CHAIN">Supply Chain</label>
+                <label class="tag"><input type="checkbox" value="ZERO_TRUST">Zero Trust</label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section 3: Documents -->
+          <div class="form-section">
+            <div class="section-head">
+              <div class="section-num">03</div>
+              <div>
+                <div class="section-title">Supporting Documents</div>
+                <div class="section-sub">Architecture diagrams, HLD, API specs, policies — optional but improves accuracy</div>
+              </div>
+            </div>
+            <div class="upload-zone" id="upload-zone">
+              <input type="file" id="file-input" multiple accept=".pdf,.txt,.md,.docx,.png,.jpg,.jpeg,.yaml,.yml,.json">
+              <div class="upload-icon">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              </div>
+              <div class="upload-text">Drop files or click to browse</div>
+              <div class="upload-hint">PDF · DOCX · TXT · MD · PNG · JPG · YAML</div>
+            </div>
+            <div id="file-chips"></div>
+            <div class="field" style="margin-top:14px">
+              <label>Team Notes & Additional Context</label>
+              <textarea id="f-notes" rows="3" placeholder="e.g. Dev team flagged concerns about rate limiting on /auth. New mobile app bypasses WAF via internal SDK. Third-party payment library has known CVEs under review."></textarea>
+            </div>
+          </div>
+
+          <!-- Launch -->
+          <div class="launch-bar">
+            <button class="launch-btn" id="launch-btn" onclick="launchAgent()">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              Generate Threat Model
+            </button>
+            <button class="clear-btn" onclick="clearForm()">Clear</button>
+            <span class="launch-err" id="launch-err"></span>
+          </div>
+
+          <!-- Progress -->
+          <div class="progress-card" id="progress-card" style="display:none">
+            <div class="progress-spinner"></div>
+            <div class="progress-info">
+              <div class="progress-title" id="prog-title">Analysing architecture...</div>
+              <div class="progress-phase" id="prog-phase">Initialising agent</div>
+              <div class="progress-bar-wrap">
+                <div class="progress-bar" id="prog-bar"></div>
+              </div>
+              <div class="progress-pct" id="prog-pct">0%</div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ PAGE: REPORT ══ -->
+    <div class="page" id="page-report">
+      <div class="scroll" id="report-scroll">
+        <div id="report-content"></div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Export Modal -->
+<div class="modal-bg" id="modal-bg" onclick="closeExportModal()">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-head">
+      <div class="modal-title">Export Report</div>
+      <button class="modal-close" onclick="closeExportModal()">✕</button>
+    </div>
+    <div class="modal-name" id="modal-report-name"></div>
+    <div class="export-grid">
+      <button class="exp-card pdf" onclick="exportPDF()">
+        <div class="exp-icon">🖨</div>
+        <div class="exp-label">PDF</div>
+        <div class="exp-sub">Print-ready report</div>
+      </button>
+      <button class="exp-card word" onclick="exportWord()">
+        <div class="exp-icon">📄</div>
+        <div class="exp-label">Word / MD</div>
+        <div class="exp-sub">Markdown document</div>
+      </button>
+      <button class="exp-card ppt" onclick="exportPPT()">
+        <div class="exp-icon">📊</div>
+        <div class="exp-label">PowerPoint</div>
+        <div class="exp-sub">Presentation slides</div>
+      </button>
+      <button class="exp-card excel" onclick="exportExcel()">
+        <div class="exp-icon">📋</div>
+        <div class="exp-label">Excel</div>
+        <div class="exp-sub">5-sheet workbook</div>
+      </button>
+    </div>
+    <div class="modal-divider"></div>
+    <button class="backup-btn" onclick="saveBackup()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v14a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+      Save Backup (JSON)
+    </button>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<!-- CDN Libraries -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pptxgenjs/3.12.0/pptxgen.bundle.js"></script>
+<script>
+// ══════════════════════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════════════════════
+let currentReport = null;
+let uploadedFiles = [];
+let history = JSON.parse(localStorage.getItem('ta_history') || '[]');
+
+// ══════════════════════════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  const saved = localStorage.getItem('ta_api_key') || '';
+  if (saved) { document.getElementById('api-key').value = saved; updateApiStatus(saved); }
+  document.querySelectorAll('.tag input').forEach(cb =>
+    cb.addEventListener('change', () => cb.closest('.tag').classList.toggle('on', cb.checked))
+  );
+  const fi = document.getElementById('file-input');
+  fi.addEventListener('change', () => handleFiles(fi.files));
+  const zone = document.getElementById('upload-zone');
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drag'));
+  zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('drag'); handleFiles(e.dataTransfer.files); });
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey && e.key === 'o') {
+      e.preventDefault();
+      const inp = document.createElement('input'); inp.type='file'; inp.accept='.json';
+      inp.onchange = () => loadBackup(inp.files[0]); inp.click();
+    }
+  });
+  renderHistory();
+});
+
+// ══════════════════════════════════════════════════════════════════════
+// API KEY
+// ══════════════════════════════════════════════════════════════════════
+function handleKeyInput(v) { localStorage.setItem('ta_api_key', v.trim()); updateApiStatus(v.trim()); }
+function updateApiStatus(key) {
+  const dot    = document.getElementById('api-dot');
+  const status = document.getElementById('api-status');
+  const valid  = key.startsWith('sk-ant-');
+  dot.className    = 'api-dot' + (valid ? ' ok' : key.length > 8 ? ' err' : '');
+  status.className = 'api-status' + (valid ? ' ok' : key.length > 8 ? ' err' : '');
+  status.textContent = valid ? '✓ Ready to generate'
+    : key.length > 8 ? '✗ Must start with sk-ant-'
+    : 'Enter your API key to get started';
+}
+function toggleKeyVisibility() {
+  const i = document.getElementById('api-key');
+  i.type = i.type === 'password' ? 'text' : 'password';
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════════════════════════════════════
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  const nb = document.getElementById('nav-' + name);
+  if (nb) nb.classList.add('active');
+  document.getElementById('page-title').textContent = { new:'New Threat Model', report:'Threat Model Report' }[name] || name;
+  document.getElementById('export-btn').style.display = name === 'report' && currentReport ? '' : 'none';
+}
+function toggleSidebar() { document.getElementById('sidebar').classList.toggle('collapsed'); }
+
+// ══════════════════════════════════════════════════════════════════════
+// FILE HANDLING
+// ══════════════════════════════════════════════════════════════════════
+async function readFileText(file) {
+  const ext = file.name.split('.').pop().toLowerCase();
+  const arr = await file.arrayBuffer();
+  if (ext === 'docx') {
+    try {
+      const result = await mammoth.extractRawText({ arrayBuffer: arr });
+      return result.value.slice(0, 8000);
+    } catch(e) { return '[DOCX: ' + file.name + ' — could not extract text]'; }
+  }
+  if (['txt','md','json','yaml','yml','xml','csv'].includes(ext)) {
+    return new TextDecoder().decode(arr).slice(0, 8000);
+  }
+  if (['png','jpg','jpeg','gif','webp'].includes(ext)) {
+    return '[Image file: ' + file.name + ' — diagram/screenshot uploaded]';
+  }
+  if (ext === 'pdf') {
+    // Try to extract as text; PDFs are binary so this gives partial content
+    try {
+      const text = new TextDecoder('utf-8', {fatal:false}).decode(arr);
+      const extracted = text.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/g,' ').replace(/\s+/g,' ').trim();
+      const words = extracted.match(/[a-zA-Z][a-zA-Z0-9 .,;:!?\-']{3,}/g) || [];
+      if (words.length > 20) return words.join(' ').slice(0, 8000);
+    } catch(e) {}
+    return '[PDF: ' + file.name + ' — paste text content into the Architecture Description field for best results]';
+  }
+  return '[File: ' + file.name + ']';
+}
+
+async function handleFiles(fileList) {
+  let count = 0;
+  for (const f of fileList) {
+    if (f.size > 20 * 1024 * 1024) { toast('Too large: ' + f.name, 'err'); continue; }
+    count++;
+  }
+  if (!count) return;
+  toast('Reading ' + count + ' file(s)...', 'info');
+  for (const f of fileList) {
+    if (f.size > 20 * 1024 * 1024) continue;
+    try {
+      const text = await readFileText(f);
+      uploadedFiles.push({ name: f.name, type: f.type, size: f.size, text });
+    } catch(e) {
+      uploadedFiles.push({ name: f.name, type: f.type, size: f.size, text: '[Could not read: ' + f.name + ']' });
+    }
+  }
+  renderChips();
+  toast(count + ' file(s) ready', 'ok');
+}
+function renderChips() {
+  document.getElementById('file-chips').innerHTML = uploadedFiles.map((f,i) =>
+    `<div class="chip"><span>📄 ${esc(f.name)}</span><span class="chip-del" onclick="removeFile(${i})">✕</span></div>`
+  ).join('');
+}
+function removeFile(i) { uploadedFiles.splice(i, 1); renderChips(); }
+
+// ══════════════════════════════════════════════════════════════════════
+// CORE API CALL
+// ══════════════════════════════════════════════════════════════════════
+async function callAPI(apiKey, system, user, maxTokens = 5000) {
+  let resp;
+  try {
+    resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: Math.min(parseInt(maxTokens) || 5000, 6000),
+        system: system,
+        messages: [{ role: 'user', content: user }]
+      })
+    });
+  } catch(netErr) {
+    throw new Error('Network error — check connection. (' + netErr.message + ')');
+  }
+  const rawText = await resp.text();
+  if (rawText.trim().startsWith('<')) {
+    if (resp.status === 401 || resp.status === 403) throw new Error('Invalid API key — check sidebar');
+    if (resp.status === 429) throw new Error('Rate limit hit — wait a moment and retry');
+    throw new Error('API error HTTP ' + resp.status + '. Check your API key.');
+  }
+  let data;
+  try { data = JSON.parse(rawText); } catch(e) { throw new Error('Invalid API response'); }
+  if (data.error) throw new Error(data.error.message || JSON.stringify(data.error));
+  return (data.content || []).map(b => b.text || '').join('');
+}
+
+function parseJSON(text) {
+  const cleaned = text.replace(/```json/gi,'').replace(/```/g,'').trim();
+  const first = cleaned.indexOf('{');
+  if (first < 0) throw new Error('No JSON in response — try again');
+  let slice = cleaned.slice(first);
+  // Try direct parse
+  try { return JSON.parse(slice); } catch {}
+  // Fix trailing commas
+  try { return JSON.parse(slice.replace(/,([\s\r\n]*[}\]])/g,'$1')); } catch {}
+  // Normalise whitespace
+  try {
+    const fixed = slice.replace(/\r?\n/g,' ').replace(/[\x00-\x1F\x7F]/g,' ').replace(/,([\s]*[}\]])/g,'$1');
+    return JSON.parse(fixed);
+  } catch {}
+  // Truncation recovery — close unclosed brackets
+  try {
+    let candidate = slice.replace(/,([\s\r\n]*[}\]])/g,'$1');
+    let opens = (candidate.match(/\{/g)||[]).length - (candidate.match(/\}/g)||[]).length;
+    let aopens = (candidate.match(/\[/g)||[]).length - (candidate.match(/\]/g)||[]).length;
+    // Remove trailing incomplete value
+    candidate = candidate.replace(/,\s*"[^"]*"\s*:\s*[^,}\]]*$/, '');
+    candidate = candidate.replace(/,\s*"[^"]*"\s*$/, '');
+    while (aopens-- > 0) candidate += ']';
+    while (opens-- > 0) candidate += '}';
+    candidate = candidate.replace(/,([\s\r\n]*[}\]])/g,'$1');
+    console.warn('[parseJSON] Recovered truncated response');
+    return JSON.parse(candidate);
+  } catch(e) {
+    throw new Error('Response was cut off mid-JSON. Try shortening your architecture description. (' + e.message + ')');
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// LABEL MAPS
+// ══════════════════════════════════════════════════════════════════════
+const TYPE_MAP = { web_app:'Web Application', api:'REST/GraphQL API', microservices:'Microservices Architecture', mobile_app:'Mobile Application', cloud_infra:'Cloud Infrastructure', ai_ml:'AI/ML Platform', iot:'IoT/Embedded System', data_pipeline:'Data Pipeline', enterprise:'Enterprise Application' };
+const AUTH_MAP = { oauth2:'OAuth 2.0 / OIDC', jwt:'JWT / Bearer Tokens', saml:'SAML / SSO', api_key:'API Keys', mfa:'MFA Enforced', basic:'Basic Auth / Sessions', none:'No Authentication' };
+const ENV_MAP  = { azure:'Microsoft Azure', aws:'Amazon AWS', gcp:'Google Cloud Platform', multi_cloud:'Multi-Cloud', hybrid:'Hybrid Cloud', on_prem:'On-Premises', saas:'SaaS / Multi-Tenant', k8s:'Kubernetes / Containerized' };
+
+// ══════════════════════════════════════════════════════════════════════
+// 6-PHASE AGENT  — every phase targets a specific threat category
+// ══════════════════════════════════════════════════════════════════════
+async function launchAgent() {
+  const apiKey = localStorage.getItem('ta_api_key') || '';
+  if (!apiKey.startsWith('sk-ant-')) { setErr('Please enter a valid Anthropic API key in the sidebar'); return; }
+  const name = document.getElementById('f-name').value.trim();
+  if (!name) { setErr('System name is required'); return; }
+  const desc = document.getElementById('f-desc').value.trim();
+  if (!desc) { setErr('Architecture description is required'); return; }
+  setErr('');
+
+  const ctx = {
+    name,
+    type:       document.getElementById('f-type').value,
+    auth:       document.getElementById('f-auth').value,
+    env:        document.getElementById('f-env').value,
+    assets:     document.getElementById('f-assets').value.trim(),
+    bounds:     document.getElementById('f-boundaries').value.trim(),
+    controls:   document.getElementById('f-controls').value.trim(),
+    notes:      document.getElementById('f-notes').value.trim(),
+    frameworks: [...document.querySelectorAll('#fw-group input:checked')].map(c => c.value),
+    compliance: [...document.querySelectorAll('#comp-group input:checked')].map(c => c.value),
+    cloud:      [...document.querySelectorAll('#cloud-group input:checked')].map(c => c.value),
+    docs:       uploadedFiles.map(f => `[${f.name}]\n${(f.text||'').slice(0,2000)}`).join('\n\n')
+  };
+
+  // Full system context shared across all phases
+  const SYS = `SYSTEM: ${ctx.name}
+TYPE: ${TYPE_MAP[ctx.type]||ctx.type}
+AUTH: ${AUTH_MAP[ctx.auth]||ctx.auth}
+ENVIRONMENT: ${ENV_MAP[ctx.env]||ctx.env}
+ARCHITECTURE: ${desc}
+ASSETS: ${ctx.assets||'infer from architecture'}
+TRUST BOUNDARIES: ${ctx.bounds||'infer from architecture'}
+EXISTING CONTROLS: ${ctx.controls||'none specified'}
+COMPLIANCE SCOPE: ${ctx.compliance.join(', ')||'ISO27001, NIST CSF'}
+CLOUD CHECKS: ${ctx.cloud.join(', ')||'IAM, Network, Data Protection'}
+${ctx.notes ? 'TEAM NOTES: '+ctx.notes : ''}
+${ctx.docs  ? 'UPLOADED DOCS:\n'+ctx.docs   : ''}`;
+
+  const INST = `You are a senior application security architect conducting a formal threat model.
+Return ONLY raw JSON. No markdown. No code fences. No explanation. Start with { end with }.
+Keep all string values under 130 characters.`;
+
+  document.getElementById('launch-btn').disabled = true;
+
+  // Show the report page immediately so user can watch phases progress
+  document.getElementById('nav-report').style.display = '';
+  const tc = document.getElementById('threat-count');
+  tc.textContent = '…'; tc.style.display = '';
+  // Show a live phase tracker in the report area
+  document.getElementById('report-content').innerHTML = buildPhaseTracker([]);
+  showPage('report');
+
+  // Build report object incrementally
+  const report = {
+    meta: {
+      name, appType:ctx.type, auth:ctx.auth, env:ctx.env,
+      assets:ctx.assets, boundaries:ctx.bounds, controls:ctx.controls,
+      frameworks:ctx.frameworks, compliance:ctx.compliance, cloud:ctx.cloud,
+      created_at: new Date().toISOString()
+    },
+    threats: [],
+    compliance_gaps: [],
+    risk_register: [],
+    recommended_controls: [],
+    cloud_security_assessment: {},
+    pasta_analysis: {},
+    executive_recommendations: [],
+    overall_risk_score: 0,
+    overall_risk_level: 'medium',
+    executive_summary: '',
+    stride_summary: { S:0,T:0,R:0,I:0,D:0,E:0 },
+    threats_summary: { total:0,critical:0,high:0,medium:0,low:0 }
+  };
+
+  const THREAT_SCHEMA = `{"id":"T-001","title":"str","severity":"critical|high|medium|low","stride_category":"S","stride_name":"Spoofing","affected_component":"str","threat_actor":"str","description":"str","attack_vector":"str","likelihood":"high|medium|low","impact":"str","existing_controls":"str","control_gaps":"str","mitigation":"str","priority":"immediate|short_term|long_term","cvss_score":7.5,"dread":{"D":8,"R":7,"E":6,"A":9,"D2":7},"dread_score":7.4,"compliance_impact":["ISO27001:A.9.1"],"mitre_techniques":["T1078"]}`;
+
+  try {
+
+    // ──────────────────────────────────────────────────────────────────
+    // PHASE 1 — Spoofing & Tampering threats (S + T)
+    // ──────────────────────────────────────────────────────────────────
+    setProgress(5, 'Phase 1 / 6', 'Spoofing & Tampering — identity attacks, data modification threats...');
+    const p1 = await callAPI(apiKey, INST, `${SYS}
+
+PHASE 1 — STRIDE categories S (Spoofing) and T (Tampering).
+
+Identify ALL realistic Spoofing and Tampering threats for this system.
+Think broadly — consider: authentication bypass, credential theft, session hijacking, token forgery, identity impersonation (Spoofing); data modification in transit, storage tampering, log manipulation, parameter injection, configuration changes (Tampering).
+Produce 3-4 threats per category (6-8 total). Make them specific to this actual system.
+Include full DREAD scoring and compliance mapping for each.
+
+Return JSON: {"threats":[${THREAT_SCHEMA}]}`, 5000);
+    const p1data = parseJSON(p1);
+    report.threats.push(...(p1data.threats||[]));
+    setProgress(18, 'Phase 1 ✓', `Found ${p1data.threats?.length||0} Spoofing/Tampering threats. Running Phase 2...`);
+    document.getElementById('report-content').innerHTML = buildPhaseTracker(['Phase 1']);
+    await sleep(500);
+
+    // ──────────────────────────────────────────────────────────────────
+    // PHASE 2 — Repudiation & Information Disclosure (R + I)
+    // ──────────────────────────────────────────────────────────────────
+    setProgress(20, 'Phase 2 / 6', 'Repudiation & Information Disclosure — audit gaps, data leakage threats...');
+    const p2 = await callAPI(apiKey, INST, `${SYS}
+
+PHASE 2 — STRIDE categories R (Repudiation) and I (Information Disclosure).
+
+Identify ALL realistic Repudiation and Information Disclosure threats for this system.
+Think broadly — Repudiation: lack of audit trails, log tampering, deniable transactions, unsigned operations, missing non-repudiation controls; Information Disclosure: PII leakage, API key exposure, verbose error messages, directory traversal, insecure storage, debug endpoints, sensitive data in logs/URLs, side-channel attacks.
+Produce 3-4 threats per category (6-8 total). Make them specific to this actual system.
+Include full DREAD scoring and compliance mapping for each.
+
+Return JSON: {"threats":[${THREAT_SCHEMA}]}`, 5000);
+    const p2data = parseJSON(p2);
+    report.threats.push(...(p2data.threats||[]));
+    // Re-number threat IDs sequentially
+    report.threats.forEach((t,i) => { t.id = `T-${String(i+1).padStart(3,'0')}`; });
+    setProgress(35, 'Phase 2 ✓', `Found ${p2data.threats?.length||0} Repudiation/Disclosure threats. Running Phase 3...`);
+    document.getElementById('report-content').innerHTML = buildPhaseTracker(['Phase 1','Phase 2']);
+    await sleep(500);
+
+    // ──────────────────────────────────────────────────────────────────
+    // PHASE 3 — Denial of Service & Elevation of Privilege (D + E)
+    // ──────────────────────────────────────────────────────────────────
+    setProgress(38, 'Phase 3 / 6', 'Denial of Service & Privilege Escalation — availability and access control threats...');
+    const p3 = await callAPI(apiKey, INST, `${SYS}
+
+PHASE 3 — STRIDE categories D (Denial of Service) and E (Elevation of Privilege).
+
+Identify ALL realistic DoS and Privilege Escalation threats for this system.
+Think broadly — DoS: rate limiting bypass, resource exhaustion, connection flooding, large payload attacks, cache poisoning, dependency attacks, XML/JSON bombs; Elevation of Privilege: IDOR, broken access control, JWT manipulation, path traversal, SSRF, business logic flaws, admin interface exposure, privilege escalation via misconfiguration, container escape (if applicable).
+Produce 3-4 threats per category (6-8 total). Make them specific to this actual system.
+Include full DREAD scoring and compliance mapping for each.
+
+Return JSON: {"threats":[${THREAT_SCHEMA}]}`, 5000);
+    const p3data = parseJSON(p3);
+    report.threats.push(...(p3data.threats||[]));
+    report.threats.forEach((t,i) => { t.id = `T-${String(i+1).padStart(3,'0')}`; });
+    setProgress(52, 'Phase 3 ✓', `Found ${p3data.threats?.length||0} DoS/Privilege threats. Running Phase 4...`);
+    document.getElementById('report-content').innerHTML = buildPhaseTracker(['Phase 1','Phase 2','Phase 3']);
+    await sleep(500);
+
+    // ──────────────────────────────────────────────────────────────────
+    // PHASE 4 — Risk scoring + compliance gaps + summary
+    // ──────────────────────────────────────────────────────────────────
+    setProgress(55, 'Phase 4 / 6', 'Risk scoring — calculating overall risk, DREAD review, compliance gap analysis...');
+    const threatList = report.threats.map(t => `${t.id} [${t.severity}] ${t.title}`).join('\n');
+    const p4 = await callAPI(apiKey, INST, `${SYS}
+
+PHASE 4 — Risk assessment and compliance gap analysis.
+
+These ${report.threats.length} threats have been identified:
+${threatList}
+
+Now provide:
+1. An overall risk assessment (score 0-100, level critical/high/medium/low, 2-3 sentence executive summary)
+2. Specific compliance gaps mapped to control numbers for: ${ctx.compliance.join(', ')||'ISO27001, NIST CSF'}
+3. Any additional application-specific threats not yet covered (injection, business logic, supply chain, third-party, API security)
+
+Return JSON:
+{
+  "overall_risk_score": 75,
+  "overall_risk_level": "high",
+  "executive_summary": "string",
+  "additional_threats": [${THREAT_SCHEMA}],
+  "compliance_gaps": [{"framework":"ISO27001","control_ref":"A.9.4.1","gap":"No MFA enforced on admin accounts","priority":"high|medium|low"}]
+}`, 5000);
+    const p4data = parseJSON(p4);
+    if (p4data.additional_threats?.length) {
+      report.threats.push(...p4data.additional_threats);
+      report.threats.forEach((t,i) => { t.id = `T-${String(i+1).padStart(3,'0')}`; });
+    }
+    report.overall_risk_score  = p4data.overall_risk_score  || 0;
+    report.overall_risk_level  = p4data.overall_risk_level  || 'medium';
+    report.executive_summary   = p4data.executive_summary   || '';
+    report.compliance_gaps     = p4data.compliance_gaps     || [];
+    // Recalculate summaries
+    report.threats_summary = {
+      total:    report.threats.length,
+      critical: report.threats.filter(t=>t.severity==='critical').length,
+      high:     report.threats.filter(t=>t.severity==='high').length,
+      medium:   report.threats.filter(t=>t.severity==='medium').length,
+      low:      report.threats.filter(t=>t.severity==='low').length
+    };
+    report.stride_summary = { S:0,T:0,R:0,I:0,D:0,E:0 };
+    report.threats.forEach(t => { if (report.stride_summary[t.stride_category] !== undefined) report.stride_summary[t.stride_category]++; });
+    setProgress(68, 'Phase 4 ✓', `${report.threats.length} total threats — score: ${report.overall_risk_score}. Running Phase 5...`);
+    document.getElementById('report-content').innerHTML = buildPhaseTracker(['Phase 1','Phase 2','Phase 3','Phase 4'], report.overall_risk_score, report.threats.length, report.threats_summary);
+    await sleep(500);
+
+    // ──────────────────────────────────────────────────────────────────
+    // PHASE 5 — Risk register + recommended controls
+    // ──────────────────────────────────────────────────────────────────
+    setProgress(70, 'Phase 5 / 6', 'Building risk register and remediation roadmap...');
+    const critHigh = report.threats.filter(t => t.severity==='critical'||t.severity==='high').map(t=>`${t.id}: ${t.title} (${t.severity})`).join('\n');
+    const medLow   = report.threats.filter(t => t.severity==='medium'||t.severity==='low').map(t=>`${t.id}: ${t.title}`).join('\n');
+    const p5 = await callAPI(apiKey, INST, `${SYS}
+
+PHASE 5 — Risk register and remediation controls.
+
+Critical/High threats:
+${critHigh}
+
+Medium/Low threats:
+${medLow}
+
+Build a formal risk register for ALL threats and a prioritised control set.
+
+Return JSON:
+{
+  "risk_register": [{"risk_id":"R-001","risk_statement":"string","related_threat_id":"T-001","likelihood":"high|medium|low","impact":"high|medium|low","inherent_risk":"critical|high|medium|low","controls_in_place":"string","residual_risk":"high|medium|low","treatment":"mitigate|accept|transfer|avoid","owner":"Security Team|Dev Team|Ops Team|Management"}],
+  "recommended_controls": [{"id":"RC-001","priority":"immediate|short_term|long_term","category":"Access Control|Encryption|Input Validation|Network|Monitoring|AppSec|Cloud Config|IAM|SDLC","control":"string","description":"string","effort":"low|medium|high","impact":"high|medium|low","addresses_threats":["T-001","T-002"]}]
+}`, 5000);
+    const p5data = parseJSON(p5);
+    report.risk_register        = p5data.risk_register        || [];
+    report.recommended_controls = p5data.recommended_controls || [];
+    setProgress(84, 'Phase 5 ✓', 'Risk register complete. Running Phase 6 — final analysis...');
+    document.getElementById('report-content').innerHTML = buildPhaseTracker(['Phase 1','Phase 2','Phase 3','Phase 4','Phase 5'], report.overall_risk_score, report.threats.length, report.threats_summary);
+    await sleep(500);
+
+    // ──────────────────────────────────────────────────────────────────
+    // PHASE 6 — Cloud security + PASTA + executive recommendations
+    // ──────────────────────────────────────────────────────────────────
+    setProgress(87, 'Phase 6 / 6', 'Cloud security assessment, PASTA analysis, executive recommendations...');
+    const p6 = await callAPI(apiKey, INST, `${SYS}
+
+PHASE 6 — Cloud security, PASTA 7-stage analysis, and executive recommendations.
+Total threats found: ${report.threats.length} (${report.threats_summary.critical} critical, ${report.threats_summary.high} high)
+
+Return JSON:
+{
+  "cloud_security_assessment": {
+    "findings": ["finding 1","finding 2"],
+    "gaps": ["gap 1","gap 2"],
+    "recommendations": ["rec 1","rec 2"]
+  },
+  "pasta_analysis": {
+    "stage1_objectives":    ["business objective 1"],
+    "stage2_scope":         ["component in scope"],
+    "stage3_attack_surfaces":["attack surface 1"],
+    "stage4_threats":       ["threat scenario 1"],
+    "stage5_vulnerabilities":["vulnerability 1"],
+    "stage6_attack_scenarios":["scenario 1"],
+    "stage7_risk_impact":   ["risk/impact statement 1"]
+  },
+  "executive_recommendations": ["recommendation 1","recommendation 2"]
+}`, 5000);
+    const p6data = parseJSON(p6);
+    report.cloud_security_assessment  = p6data.cloud_security_assessment  || {};
+    report.pasta_analysis             = p6data.pasta_analysis             || {};
+    report.executive_recommendations  = p6data.executive_recommendations  || [];
+
+    // ── Complete ──
+    setProgress(100, 'All 6 phases complete ✓', 'Saving report...');
+    await sleep(300);
+
+    currentReport = report;
+    saveToHistory(report);
+    renderReport(report);
+    setProgress(false);
+    // Update badge with final count
+    const tc2 = document.getElementById('threat-count');
+    tc2.textContent = report.threats.length; tc2.style.display = '';
+
+    const sev = report.threats_summary;
+    toast(`✓ Complete — ${sev.total} threats (${sev.critical} critical, ${sev.high} high, ${sev.medium} medium, ${sev.low} low)`, 'ok');
+
+  } catch(e) {
+    setProgress(false);
+    document.getElementById('launch-btn').disabled = false;
+    const msg = e.message || 'Unknown error';
+    toast('Phase failed: ' + msg, 'err');
+    setErr('Phase failed: ' + msg + ' — Click Generate to retry.');
+    // Only save + show if we got at least Phase 4 (score exists)
+    if (report.threats?.length && report.overall_risk_score > 0) {
+      currentReport = report;
+      saveToHistory(report);
+      renderReport(report);
+      document.getElementById('nav-report').style.display = '';
+      const tc = document.getElementById('threat-count');
+      tc.textContent = report.threats.length; tc.style.display = '';
+      showPage('report');
+      toast(`Partial report — ${report.threats.length} threats, score: ${report.overall_risk_score}`, 'info');
+    }
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// RENDER REPORT
+// ══════════════════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════════════════════
+// LIVE PHASE TRACKER — shown while analysis is running
+// ══════════════════════════════════════════════════════════════════════
+function buildPhaseTracker(done, riskScore, threatCount, ts) {
+  const phases = [
+    { key:'Phase 1', label:'Spoofing & Tampering',        icon:'🛡', desc:'Identity attacks, credential theft, session hijacking, data modification' },
+    { key:'Phase 2', label:'Repudiation & Info Disclosure',icon:'🔍', desc:'Audit gaps, PII leakage, verbose errors, insecure storage, log tampering' },
+    { key:'Phase 3', label:'DoS & Privilege Escalation',   icon:'⚡', desc:'Resource exhaustion, rate limiting bypass, IDOR, broken access control' },
+    { key:'Phase 4', label:'Risk Scoring & Compliance',    icon:'📊', desc:'Overall risk score, DREAD review, compliance gap mapping' },
+    { key:'Phase 5', label:'Risk Register & Controls',     icon:'📋', desc:'Formal risk register, prioritised remediation roadmap' },
+    { key:'Phase 6', label:'Cloud Security & PASTA',       icon:'☁',  desc:'Cloud posture assessment, 7-stage PASTA analysis, exec recommendations' }
+  ];
+  const scoreHtml = riskScore ? `
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:20px">
+      <div style="background:var(--s2);border:1px solid var(--border);border-radius:10px;padding:12px 20px;text-align:center;min-width:90px">
+        <div style="font-size:28px;font-weight:800;font-family:var(--font-head);color:var(--amber)">${riskScore}</div>
+        <div style="font-size:10px;color:var(--text3)">RISK SCORE</div>
+      </div>
+      ${ts ? `
+      <div style="background:var(--s2);border:1px solid var(--border);border-radius:10px;padding:12px 20px;text-align:center;min-width:70px">
+        <div style="font-size:28px;font-weight:800;font-family:var(--font-head);color:var(--red)">${ts.critical||0}</div>
+        <div style="font-size:10px;color:var(--text3)">CRITICAL</div>
+      </div>
+      <div style="background:var(--s2);border:1px solid var(--border);border-radius:10px;padding:12px 20px;text-align:center;min-width:70px">
+        <div style="font-size:28px;font-weight:800;font-family:var(--font-head);color:var(--amber)">${ts.high||0}</div>
+        <div style="font-size:10px;color:var(--text3)">HIGH</div>
+      </div>
+      <div style="background:var(--s2);border:1px solid var(--border);border-radius:10px;padding:12px 20px;text-align:center;min-width:70px">
+        <div style="font-size:28px;font-weight:800;font-family:var(--font-head);color:var(--orange)">${ts.medium||0}</div>
+        <div style="font-size:10px;color:var(--text3)">MEDIUM</div>
+      </div>
+      <div style="background:var(--s2);border:1px solid var(--border);border-radius:10px;padding:12px 20px;text-align:center;min-width:70px">
+        <div style="font-size:28px;font-weight:800;font-family:var(--font-head);color:#60A5FA">${ts.low||0}</div>
+        <div style="font-size:10px;color:var(--text3)">LOW</div>
+      </div>` : ''}
+    </div>` : '';
+
+  return `
+    <div style="max-width:680px;margin:0 auto;padding:8px 0">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:24px">
+        <div style="width:36px;height:36px;border:3px solid var(--border);border-top-color:var(--cyan);border-radius:50%;animation:spin .85s linear infinite;flex-shrink:0"></div>
+        <div>
+          <div style="font-family:var(--font-head);font-size:16px;font-weight:700">AI Agent Running</div>
+          <div style="font-size:12px;color:var(--text2)">Analysing threats in 6 focused phases — ${done.length}/6 complete</div>
+        </div>
+      </div>
+      ${scoreHtml}
+      ${phases.map((p, i) => {
+        const isDone    = done.includes(p.key);
+        const isRunning = done.length === i;
+        const col = isDone ? 'var(--green)' : isRunning ? 'var(--cyan)' : 'var(--text3)';
+        const bg  = isDone ? 'var(--greendim)' : isRunning ? 'var(--cyanglow)' : 'transparent';
+        const bdr = isDone ? 'rgba(0,204,112,.25)' : isRunning ? 'rgba(0,170,255,.2)' : 'var(--border)';
+        return `
+          <div style="display:flex;align-items:flex-start;gap:12px;padding:12px 16px;border-radius:10px;border:1px solid ${bdr};background:${bg};margin-bottom:8px;transition:all .3s">
+            <div style="width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px;background:${isDone?'var(--greendim)':isRunning?'var(--cyanglow)':'var(--s2)'};border:1px solid ${bdr}">
+              ${isDone ? '✓' : isRunning ? '<span style="animation:pulse 1s infinite">●</span>' : String(i+1)}
+            </div>
+            <div style="flex:1">
+              <div style="font-size:13px;font-weight:600;color:${col};margin-bottom:2px">${p.icon} ${p.label}</div>
+              <div style="font-size:11px;color:var(--text3)">${p.desc}</div>
+            </div>
+            ${isDone ? '<div style="font-size:11px;font-weight:700;color:var(--green);font-family:var(--font-mono)">DONE</div>' :
+              isRunning ? '<div style="font-size:11px;font-weight:700;color:var(--cyan);font-family:var(--font-mono);animation:fade 1s infinite">RUNNING</div>' : ''}
+          </div>
+        `;
+      }).join('')}
+      <div style="margin-top:16px;font-size:11px;color:var(--text3);text-align:center">Each phase is an independent AI call — the full report renders when all phases complete</div>
+    </div>`;
+}
+
+function renderReport(r) {
+  const m   = r.meta || {};
+  const sC  = { critical:'var(--red)', high:'var(--amber)', medium:'var(--orange)', low:'#60A5FA' };
+  const sN  = { S:'Spoofing', T:'Tampering', R:'Repudiation', I:'Info Disclosure', D:'Denial of Service', E:'Elevation of Privilege' };
+  const sCols = ['#F06060','#F0A500','#F07020','#60A5FA','#A855F7','#00CC70'];
+  const pC  = { immediate:'var(--red)', short_term:'var(--amber)', long_term:'#60A5FA' };
+  const pastaLabels = {
+    stage1_objectives:'1. Business Objectives', stage2_scope:'2. Technical Scope',
+    stage3_attack_surfaces:'3. Attack Surfaces',  stage4_threats:'4. Threat Analysis',
+    stage5_vulnerabilities:'5. Vulnerability Analysis', stage6_attack_scenarios:'6. Attack Scenarios',
+    stage7_risk_impact:'7. Risk & Impact'
+  };
+
+  const compTagStyle = c => {
+    if(c.includes('ISO'))   return 'color:var(--cyan);border-color:rgba(0,170,255,.3);background:var(--cyanglow)';
+    if(c.includes('PCI'))   return 'color:var(--amber);border-color:rgba(240,165,0,.3);background:var(--amberdim)';
+    if(c.includes('GDPR'))  return 'color:var(--purple);border-color:rgba(155,92,246,.3);background:rgba(155,92,246,.1)';
+    if(c.includes('SOC'))   return 'color:var(--green);border-color:rgba(0,204,112,.3);background:var(--greendim)';
+    if(c.includes('HIPAA')) return 'color:var(--orange);border-color:rgba(240,112,32,.3);background:rgba(240,112,32,.1)';
+    if(c.includes('NIST'))  return 'color:#60A5FA;border-color:rgba(96,165,250,.3);background:rgba(96,165,250,.1)';
+    return 'color:var(--red);border-color:rgba(240,64,74,.3);background:var(--reddim)';
+  };
+
+  const rLevel = r.overall_risk_level || 'medium';
+  const rScore = r.overall_risk_score || 0;
+  const ts     = r.threats_summary || {};
+
+  // Phase completion badges
+  const phases = [
+    { label:'Spoofing/Tampering',  done: r.threats?.some(t=>t.stride_category==='S'||t.stride_category==='T') },
+    { label:'Repudiation/Disclosure', done: r.threats?.some(t=>t.stride_category==='R'||t.stride_category==='I') },
+    { label:'DoS/Privilege',       done: r.threats?.some(t=>t.stride_category==='D'||t.stride_category==='E') },
+    { label:'Risk Scoring',        done: r.overall_risk_score > 0 },
+    { label:'Risk Register',       done: r.risk_register?.length > 0 },
+    { label:'Cloud/PASTA',         done: r.pasta_analysis && Object.keys(r.pasta_analysis).length > 0 }
+  ];
+  const phaseBadges = phases.map((p,i) =>
+    `<span style="font-size:10px;padding:2px 9px;border-radius:99px;border:1px solid;${p.done ? 'color:var(--green);border-color:rgba(0,204,112,.3);background:var(--greendim)' : 'color:var(--text3);border-color:var(--border)'}">
+      ${p.done?'✓':String(i+1)+'.'} ${p.label}
+    </span>`
+  ).join('');
+
+  const compTags = (m.compliance||[]).map(c => `<span class="comp-tag" style="${compTagStyle(c)}">${esc(c)}</span>`).join('');
+
+  // ── Hero ──
+  const heroHtml = `
+    <div class="report-hero">
+      <div class="risk-ring">
+        <div class="risk-num ${rLevel}">${rScore}</div>
+        <div class="risk-lbl" style="color:${sC[rLevel]||'var(--text)'}">${rLevel.toUpperCase()}</div>
+      </div>
+      <div class="hero-info">
+        <div class="hero-name">${esc(m.name||'Threat Model')}</div>
+        <div class="hero-meta">${esc(TYPE_MAP[m.appType]||m.appType||'')} · ${esc(ENV_MAP[m.env]||m.env||'')} · ${new Date(m.created_at||Date.now()).toLocaleString()}</div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px">${phaseBadges}</div>
+        <div class="hero-summary">${esc(r.executive_summary||'Analysis in progress...')}</div>
+        <div class="hero-tags">${compTags}</div>
+      </div>
+      <div class="hero-actions">
+        <button class="export-btn" onclick="openExportModal()" style="display:flex">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export
+        </button>
+      </div>
+    </div>`;
+
+  // ── Stats ──
+  const statsHtml = `
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-val" style="color:${sC[rLevel]||'var(--cyan)'}">${rScore}</div><div class="stat-lbl">Risk Score</div></div>
+      <div class="stat-card"><div class="stat-val" style="color:var(--red)">${ts.critical||0}</div><div class="stat-lbl">Critical</div></div>
+      <div class="stat-card"><div class="stat-val" style="color:var(--amber)">${ts.high||0}</div><div class="stat-lbl">High</div></div>
+      <div class="stat-card"><div class="stat-val" style="color:var(--orange)">${ts.medium||0}</div><div class="stat-lbl">Medium</div></div>
+      <div class="stat-card"><div class="stat-val" style="color:#60A5FA">${ts.low||0}</div><div class="stat-lbl">Low</div></div>
+    </div>`;
+
+  // ── STRIDE ──
+  const strideHtml = `
+    <div class="report-section">
+      <div class="report-section-title">STRIDE Coverage <span>${r.threats?.length||0} total threats across 6 categories</span></div>
+      <div class="stride-grid">
+        ${Object.entries(r.stride_summary||{}).map(([k,v],i) => `
+          <div class="stride-bar">
+            <div class="stride-bar-head">
+              <span class="stride-bar-name">${k} — ${sN[k]||k}</span>
+              <span class="stride-bar-count" style="color:${sCols[i]||'var(--text)'};font-family:var(--font-mono)">${v} threats</span>
+            </div>
+            <div class="stride-bar-track"><div class="stride-bar-fill" style="width:${Math.min(100,(v||0)*10)}%;background:${sCols[i]||'var(--cyan)'}"></div></div>
+          </div>`).join('')}
+      </div>
+    </div>`;
+
+  // ── Threats — group by severity ──
+  const groupBySev = ['critical','high','medium','low'].map(sev => {
+    const group = (r.threats||[]).filter(t => t.severity===sev);
+    if (!group.length) return '';
+    return `
+      <div style="margin-bottom:10px">
+        <div style="font-size:10px;font-weight:700;color:${sC[sev]};text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px;padding:4px 10px;background:${sC[sev]}22;border-radius:4px;border-left:3px solid ${sC[sev]}">
+          ${sev.toUpperCase()} — ${group.length} threat${group.length!==1?'s':''}
+        </div>
+        ${group.map(t => renderThreatCard(t, sC, sN, pC)).join('')}
+      </div>`;
+  }).join('');
+
+  const threatsHtml = `
+    <div class="report-section">
+      <div class="report-section-title">All Identified Threats <span>${(r.threats||[]).length} total — click any row to expand</span></div>
+      ${groupBySev || '<div style="color:var(--text3);padding:20px;text-align:center">Analysis in progress...</div>'}
+    </div>`;
+
+  // ── Compliance Gaps ──
+  const cgHtml = (r.compliance_gaps||[]).length ? `
+    <div class="report-section">
+      <div class="report-section-title">Compliance Gaps <span>${r.compliance_gaps.length} gaps identified</span></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Framework</th><th>Control Ref</th><th>Gap</th><th>Priority</th></tr></thead>
+        <tbody>
+          ${(r.compliance_gaps||[]).map(g=>`<tr>
+            <td style="font-weight:700;color:var(--cyan);font-size:11px">${esc(g.framework||'')}</td>
+            <td style="font-family:var(--font-mono);font-size:11px;color:var(--text2)">${esc(g.control_ref||'')}</td>
+            <td>${esc(g.gap||'')}</td>
+            <td><span class="sev sev-${g.priority==='high'?'critical':g.priority==='medium'?'medium':'low'}">${(g.priority||'').toUpperCase()}</span></td>
+          </tr>`).join('')}
+        </tbody>
+      </table></div>
+    </div>` : '';
+
+  // ── Risk Register ──
+  const rrHtml = (r.risk_register||[]).length ? `
+    <div class="report-section">
+      <div class="report-section-title">Risk Register <span>${r.risk_register.length} risks</span></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Risk ID</th><th>Risk Statement</th><th>Threat</th><th>Inherent</th><th>Controls</th><th>Residual</th><th>Treatment</th><th>Owner</th></tr></thead>
+        <tbody>
+          ${(r.risk_register||[]).map(rk=>`<tr>
+            <td style="font-family:var(--font-mono);font-size:11px;color:var(--text3)">${esc(rk.risk_id||'')}</td>
+            <td>${esc(rk.risk_statement||'')}</td>
+            <td style="font-family:var(--font-mono);font-size:10px;color:var(--text3)">${esc(rk.related_threat_id||'')}</td>
+            <td><span class="sev sev-${rk.inherent_risk||'info'}">${(rk.inherent_risk||'').toUpperCase()}</span></td>
+            <td style="font-size:11px;color:var(--text2)">${esc(rk.controls_in_place||'—')}</td>
+            <td><span class="sev sev-${rk.residual_risk||'info'}">${(rk.residual_risk||'').toUpperCase()}</span></td>
+            <td style="font-size:11px;color:var(--text3)">${esc(rk.treatment||'')}</td>
+            <td style="font-size:11px;color:var(--text3)">${esc(rk.owner||'')}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table></div>
+    </div>` : '';
+
+  // ── Controls ──
+  const rcHtml = (r.recommended_controls||[]).length ? `
+    <div class="report-section">
+      <div class="report-section-title">Recommended Controls <span>${r.recommended_controls.length} controls prioritised</span></div>
+      ${['immediate','short_term','long_term'].map(pri => {
+        const group = (r.recommended_controls||[]).filter(c=>c.priority===pri);
+        if (!group.length) return '';
+        const col = pC[pri]||'var(--text3)';
+        return `<div style="margin-bottom:14px">
+          <div style="font-size:10px;font-weight:700;color:${col};text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px;padding:3px 10px;background:${col}22;border-radius:4px;border-left:3px solid ${col}">
+            ${pri.replace('_',' ').toUpperCase()} — ${group.length} control${group.length!==1?'s':''}
+          </div>
+          ${group.map(c=>`<div class="control-item">
+            <div style="flex-shrink:0;min-width:80px"><span style="font-size:9px;font-weight:700;padding:2px 8px;border-radius:99px;border:1px solid ${col};color:${col}">${esc(c.category||'')}</span></div>
+            <div class="control-body">
+              <div class="control-name">${esc(c.control||'')}</div>
+              <div class="control-desc">${esc(c.description||'')}</div>
+              <div class="control-tags">Effort: ${esc(c.effort||'—')} · Impact: ${esc(c.impact||'—')}${c.addresses_threats?.length?' · Addresses: '+c.addresses_threats.slice(0,4).join(', '):''}</div>
+            </div>
+          </div>`).join('')}
+        </div>`;
+      }).join('')}
+    </div>` : '';
+
+  // ── Cloud ──
+  const cloud = r.cloud_security_assessment || {};
+  const cloudHtml = (cloud.findings?.length||cloud.gaps?.length||cloud.recommendations?.length) ? `
+    <div class="report-section">
+      <div class="report-section-title">Cloud Security Assessment — ${ENV_MAP[m.env]||m.env||''}</div>
+      ${(cloud.findings||[]).map(f=>`<div class="cloud-finding warn">⚠ ${esc(f)}</div>`).join('')}
+      ${(cloud.gaps||[]).map(g=>`<div class="cloud-finding gap">📋 ${esc(g)}</div>`).join('')}
+      ${(cloud.recommendations||[]).map(rc=>`<div class="cloud-finding rec">✓ ${esc(rc)}</div>`).join('')}
+    </div>` : '';
+
+  // ── PASTA ──
+  const pasta = r.pasta_analysis || {};
+  const pastaHtml = Object.keys(pasta).length ? `
+    <div class="report-section">
+      <div class="report-section-title">PASTA Analysis — 7-Stage Process</div>
+      <div class="pasta-grid">
+        ${Object.entries(pasta).map(([k,v])=>`
+          <div class="pasta-cell">
+            <div class="pasta-label">${pastaLabels[k]||k.replace(/_/g,' ')}</div>
+            ${(v||[]).map(i=>`<div class="pasta-item">${esc(i)}</div>`).join('')}
+          </div>`).join('')}
+      </div>
+    </div>` : '';
+
+  // ── Exec recs ──
+  const execHtml = (r.executive_recommendations||[]).length ? `
+    <div class="report-section">
+      <div class="report-section-title">Executive Recommendations</div>
+      ${(r.executive_recommendations||[]).map((rec,i)=>`
+        <div class="exec-rec"><span class="exec-num">${i+1}.</span><span class="exec-text">${esc(rec)}</span></div>`).join('')}
+    </div>` : '';
+
+  document.getElementById('report-content').innerHTML =
+    heroHtml + statsHtml + strideHtml + threatsHtml + cgHtml + rrHtml + rcHtml + cloudHtml + pastaHtml + execHtml;
+  
+  // Update export button visibility
+  document.getElementById('export-btn').style.display = '';
+}
+
+function renderThreatCard(t, sC, sN, pC) {
+  const col = sC[t.severity]||'var(--text)';
+  const dreadHtml = t.dread ? Object.entries(t.dread).map(([k,v])=>
+    `<div class="dread-item"><div class="dread-lbl"><span>${k==='D2'?'Disc':k}</span><span style="color:${col};font-family:var(--font-mono)">${v}</span></div><div class="dread-track"><div class="dread-fill" style="width:${(v||0)*10}%;background:${col}"></div></div></div>`
+  ).join('') : '';
+  const mitreHtml  = (t.mitre_techniques||[]).map(m=>`<span class="mitre-chip">${esc(m)}</span>`).join('');
+  const compHtml   = (t.compliance_impact||[]).map(c=>`<span class="comp-chip">${esc(c)}</span>`).join('');
+  const prioColor  = pC[t.priority]||'var(--text3)';
+  return `
+    <div class="threat-card" style="border-left:3px solid ${col}">
+      <div class="threat-header" onclick="toggleThreat(this)">
+        <span class="t-id">${esc(t.id||'')}</span>
+        <div style="flex:1">
+          <div class="t-title">${esc(t.title||'')}</div>
+          <div class="t-meta">
+            <span class="sev sev-${t.severity||'info'}">${(t.severity||'').toUpperCase()}</span>
+            <span class="stride-badge">${esc(t.stride_name||sN[t.stride_category]||'')}</span>
+            <span style="font-size:10px;color:var(--text3)">${esc(t.affected_component||'')}</span>
+            ${t.dread_score?`<span style="font-size:10px;color:var(--text3);margin-left:auto;font-family:var(--font-mono)">CVSS ${t.cvss_score||0} · DREAD ${t.dread_score}/10</span>`:''}
+          </div>
+        </div>
+        <svg class="t-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+      <div class="threat-body">
+        <div class="t-grid">
+          <div><div class="t-field-label">Description</div><div class="t-field-val">${esc(t.description||'')}</div></div>
+          <div><div class="t-field-label">Attack Scenario</div><div class="t-field-val">${esc(t.attack_scenario||t.attack_vector||'')}</div></div>
+          <div><div class="t-field-label">Business Impact</div><div class="t-field-val">${esc(t.impact||'')}</div></div>
+          <div><div class="t-field-label">Threat Actor</div><div class="t-field-val">${esc(t.threat_actor||'—')} · Likelihood: ${esc(t.likelihood||'—')}</div></div>
+          <div><div class="t-field-label">Existing Controls</div><div class="t-field-val">${esc(t.existing_controls||'None identified')}</div></div>
+          <div><div class="t-field-label">Control Gaps</div><div class="t-field-val" style="color:var(--amber)">${esc(t.control_gaps||'—')}</div></div>
+          <div class="t-full"><div class="t-field-label">Recommended Mitigation</div><div class="t-field-val" style="color:var(--green)">${esc(t.mitigation||'')}</div></div>
+          ${dreadHtml?`<div class="t-full"><div class="t-field-label">DREAD Scoring</div><div class="dread-row">${dreadHtml}</div></div>`:''}
+          ${mitreHtml?`<div><div class="t-field-label">MITRE ATT&CK</div><div class="mitre-chips">${mitreHtml}</div></div>`:''}
+          ${compHtml?`<div><div class="t-field-label">Compliance Impact</div><div class="comp-chips">${compHtml}</div></div>`:''}
+        </div>
+        <div style="margin-top:10px">
+          <span style="font-size:9px;font-weight:700;padding:2px 9px;border-radius:99px;border:1px solid ${prioColor};color:${prioColor}">
+            ⚡ ${(t.priority||'').replace('_',' ').toUpperCase()}
+          </span>
+        </div>
+      </div>
+    </div>`;
+}
+
+function toggleThreat(el) {
+  const body = el.nextElementSibling;
+  const chev = el.querySelector('.t-chevron');
+  body.classList.toggle('open');
+  if (chev) chev.style.transform = body.classList.contains('open') ? 'rotate(180deg)' : '';
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// HISTORY
+// ══════════════════════════════════════════════════════════════════════
+function saveToHistory(report) {
+  const item = { id:Date.now().toString(), name:report.meta?.name||'Unnamed', risk_level:report.overall_risk_level, threats:report.threats?.length||0, created_at:report.meta?.created_at, data:report };
+  history.unshift(item);
+  if (history.length > 30) history = history.slice(0,30);
+  localStorage.setItem('ta_history', JSON.stringify(history));
+  renderHistory();
+}
+function renderHistory() {
+  const el    = document.getElementById('history-list');
+  const count = document.getElementById('hist-count');
+  count.textContent = history.length ? `(${history.length})` : '';
+  if (!history.length) { el.innerHTML='<div style="font-size:11px;color:var(--text3);padding:6px 10px">No saved models yet</div>'; return; }
+  const rDot = { critical:'var(--red)', high:'var(--amber)', medium:'var(--orange)', low:'#60A5FA' };
+  el.innerHTML = history.map((h,i)=>`
+    <div class="hist-item" onclick="loadHistory(${i})">
+      <div class="hist-dot" style="background:${rDot[h.risk_level]||'var(--text3)'}"></div>
+      <div style="flex:1;min-width:0">
+        <div class="hist-name">${esc(h.name)}</div>
+        <div class="hist-meta">${timeAgo(h.created_at)} · ${h.threats||0} threats · ${(h.risk_level||'?').toUpperCase()}</div>
+      </div>
+      <span class="hist-del" onclick="deleteHistory(event,${i})">✕</span>
+    </div>`).join('');
+}
+function loadHistory(i) {
+  currentReport = history[i].data;
+  renderReport(currentReport);
+  document.getElementById('nav-report').style.display = '';
+  const tc = document.getElementById('threat-count');
+  tc.textContent = currentReport.threats?.length||0; tc.style.display='';
+  showPage('report');
+}
+function deleteHistory(e, i) {
+  e.stopPropagation();
+  history.splice(i,1); localStorage.setItem('ta_history',JSON.stringify(history)); renderHistory(); toast('Deleted','ok');
+}
+function confirmClearAll() {
+  if (!confirm('Clear all history?')) return;
+  history=[]; currentReport=null; localStorage.setItem('ta_history',JSON.stringify(history));
+  renderHistory(); document.getElementById('nav-report').style.display='none'; showPage('new'); toast('Cleared','ok');
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// EXPORT
+// ══════════════════════════════════════════════════════════════════════
+function openExportModal() {
+  if (!currentReport) return;
+  document.getElementById('modal-report-name').textContent = currentReport.meta?.name+' — '+new Date(currentReport.meta?.created_at||Date.now()).toLocaleDateString()+' — '+currentReport.threats?.length+' threats';
+  document.getElementById('modal-bg').classList.add('open');
+}
+function closeExportModal() { document.getElementById('modal-bg').classList.remove('open'); }
+
+function exportPDF() {
+  if (!currentReport) return;
+  const r = currentReport;
+  const sN={S:'Spoofing',T:'Tampering',R:'Repudiation',I:'Info Disclosure',D:'Denial of Service',E:'Elevation of Privilege'};
+  const sFg={critical:'#F0404A',high:'#F0A500',medium:'#F07020',low:'#2563EB'};
+  const sBg={critical:'#FEE2E2',high:'#FFF7ED',medium:'#FFFBEB',low:'#EFF6FF'};
+  const rC=r.overall_risk_level==='critical'?'#DC2626':r.overall_risk_level==='high'?'#D97706':'#059669';
+  const byCategory = ['critical','high','medium','low'].map(sev => {
+    const grp = (r.threats||[]).filter(t=>t.severity===sev);
+    if (!grp.length) return '';
+    return `<h3 style="color:${sFg[sev]||'#6B7280'};font-size:13px;margin:16px 0 8px">${sev.toUpperCase()} (${grp.length})</h3>` +
+      grp.map(t=>`<div style="margin-bottom:12px;padding:10px;border:1px solid #e2e8f0;border-left:4px solid ${sFg[t.severity]||'#6B7280'};border-radius:5px;background:${sBg[t.severity]||'#f9fafb'}">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px">
+          <span style="font-family:monospace;font-size:10px;color:#94a3b8">${t.id}</span>
+          <span style="background:#f1f5f9;padding:1px 7px;border-radius:4px;font-size:9px">${sN[t.stride_category]||''}</span>
+          <strong style="font-size:12px">${esc(t.title||'')}</strong>
+          ${t.dread_score?`<span style="margin-left:auto;font-size:10px;color:#64748b">CVSS ${t.cvss_score||0} · DREAD ${t.dread_score}/10</span>`:''}
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:11px;color:#475569">
+          <div><b>Description:</b> ${esc(t.description||'')}</div>
+          <div><b>Impact:</b> ${esc(t.impact||'')}</div>
+          <div><b>Attack Vector:</b> ${esc(t.attack_vector||'')}</div>
+          <div><b>Gaps:</b> <span style="color:#D97706">${esc(t.control_gaps||'—')}</span></div>
+          <div style="grid-column:span 2"><b>Mitigation:</b> <span style="color:#059669">${esc(t.mitigation||'')}</span></div>
+          ${(t.compliance_impact||[]).length?`<div style="grid-column:span 2"><b>Compliance:</b> ${(t.compliance_impact||[]).join(', ')}</div>`:''}
+        </div>
+      </div>`).join('');
+  }).join('');
+  const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Threat Model: ${esc(r.meta?.name||'')}</title>
+<style>body{font-family:Arial,sans-serif;color:#1e293b;padding:28px;max-width:1000px;margin:0 auto;line-height:1.5}
+.cover{background:linear-gradient(135deg,#07090F,#0C1829);color:white;padding:36px;border-radius:10px;margin-bottom:24px}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:20px}
+.s{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;text-align:center}
+.s .v{font-size:24px;font-weight:700}.s .l{font-size:9px;color:#64748b;text-transform:uppercase}
+h2{font-size:15px;border-bottom:2px solid #e2e8f0;padding-bottom:5px;margin:20px 0 10px}
+table{width:100%;border-collapse:collapse;font-size:11px;margin:10px 0}
+th{background:#0f172a;color:white;padding:6px 8px;text-align:left}
+td{padding:6px 8px;border-bottom:1px solid #f1f5f9}
+@media print{.cover{border-radius:0}}</style></head><body>
+<div class="cover">
+  <div style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#7dd3fc;margin-bottom:6px">ThreatAI · 6-Phase Threat Model Report</div>
+  <h1 style="font-size:24px;margin-bottom:6px">${esc(r.meta?.name||'')}</h1>
+  <p style="opacity:.8;font-size:12px">${esc(TYPE_MAP[r.meta?.appType]||'')} · ${esc(ENV_MAP[r.meta?.env]||'')} · ${new Date(r.meta?.created_at||Date.now()).toLocaleDateString()}</p>
+  <p style="font-size:13px;margin-top:10px;opacity:.9;line-height:1.5">${esc(r.executive_summary||'')}</p>
+</div>
+<div class="stats">
+  <div class="s"><div class="v" style="color:${rC}">${r.overall_risk_score||0}</div><div class="l">Risk Score</div></div>
+  <div class="s"><div class="v" style="color:#DC2626">${r.threats_summary?.critical||0}</div><div class="l">Critical</div></div>
+  <div class="s"><div class="v" style="color:#EA580C">${r.threats_summary?.high||0}</div><div class="l">High</div></div>
+  <div class="s"><div class="v" style="color:#D97706">${r.threats_summary?.medium||0}</div><div class="l">Medium</div></div>
+  <div class="s"><div class="v" style="color:#2563EB">${r.threats_summary?.low||0}</div><div class="l">Low</div></div>
+</div>
+<h2>All Threats (${(r.threats||[]).length} total)</h2>${byCategory}
+${(r.compliance_gaps||[]).length?`<h2>Compliance Gaps (${r.compliance_gaps.length})</h2><table><thead><tr><th>Framework</th><th>Control</th><th>Gap</th><th>Priority</th></tr></thead><tbody>${(r.compliance_gaps||[]).map(g=>`<tr><td style="font-weight:700">${esc(g.framework||'')}</td><td style="font-family:monospace">${esc(g.control_ref||'')}</td><td>${esc(g.gap||'')}</td><td>${(g.priority||'').toUpperCase()}</td></tr>`).join('')}</tbody></table>`:''}
+${(r.risk_register||[]).length?`<h2>Risk Register (${r.risk_register.length})</h2><table><thead><tr><th>ID</th><th>Risk</th><th>Threat</th><th>Inherent</th><th>Controls</th><th>Residual</th><th>Treatment</th></tr></thead><tbody>${(r.risk_register||[]).map(rk=>`<tr><td>${esc(rk.risk_id||'')}</td><td>${esc(rk.risk_statement||'')}</td><td style="font-family:monospace;font-size:10px">${esc(rk.related_threat_id||'')}</td><td>${(rk.inherent_risk||'').toUpperCase()}</td><td>${esc(rk.controls_in_place||'')}</td><td>${(rk.residual_risk||'').toUpperCase()}</td><td>${esc(rk.treatment||'')}</td></tr>`).join('')}</tbody></table>`:''}
+${(r.recommended_controls||[]).length?`<h2>Recommended Controls (${r.recommended_controls.length})</h2>${(r.recommended_controls||[]).map(c=>`<div style="padding:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:5px;margin-bottom:6px"><b>${esc(c.control||'')}</b> <span style="font-size:10px;color:#64748b">[${(c.priority||'').replace('_',' ')} · ${c.effort||''} effort · ${c.category||''}]</span><br><span style="font-size:11px;color:#475569">${esc(c.description||'')}</span></div>`).join('')}`:''}
+${(r.executive_recommendations||[]).length?`<h2>Executive Recommendations</h2><ol>${(r.executive_recommendations||[]).map(rec=>`<li style="font-size:12px;margin-bottom:5px">${esc(rec)}</li>`).join('')}</ol>`:''}
+<div style="text-align:center;margin-top:32px;font-size:10px;color:#94a3b8;border-top:1px solid #e2e8f0;padding-top:10px">ThreatAI · 6-Phase Threat Model · Confidential · ${new Date().toLocaleDateString()}</div>
+</body></html>`;
+  const w=window.open('','_blank'); w.document.write(html); w.document.close();
+  toast('PDF opened — Print → Save as PDF','ok'); closeExportModal();
+}
+
+function exportWord() {
+  if (!currentReport) return;
+  const r = currentReport;
+  const sN={S:'Spoofing',T:'Tampering',R:'Repudiation',I:'Information Disclosure',D:'Denial of Service',E:'Elevation of Privilege'};
+  const lines=[
+    `# Threat Model Report: ${r.meta?.name||''}`,
+    `**Generated:** ${new Date(r.meta?.created_at||Date.now()).toLocaleString()}`,
+    `**System:** ${TYPE_MAP[r.meta?.appType]||''} on ${ENV_MAP[r.meta?.env]||''}`,
+    `**Risk Level:** ${(r.overall_risk_level||'').toUpperCase()} (Score: ${r.overall_risk_score||0}/100)`,
+    `**Total Threats:** ${r.threats?.length||0}`,
+    `**Compliance Scope:** ${(r.meta?.compliance||[]).join(', ')}`,
+    ``,`## Executive Summary`,r.executive_summary||'',
+    ``,`## All Threats (${r.threats?.length||0} total)`,
+    ...(r.threats||[]).map((t,i)=>[
+      `### ${t.id}. [${(t.severity||'').toUpperCase()}] ${t.title}`,
+      `**STRIDE:** ${sN[t.stride_category]||''} | **CVSS:** ${t.cvss_score||0} | **DREAD:** ${t.dread_score||'N/A'}/10`,
+      `**Component:** ${t.affected_component||''} | **Actor:** ${t.threat_actor||'—'} | **Likelihood:** ${t.likelihood||'—'}`,
+      `**Description:** ${t.description||''}`,
+      `**Attack:** ${t.attack_scenario||t.attack_vector||''}`,
+      `**Impact:** ${t.impact||''}`,
+      `**Controls:** ${t.existing_controls||'None'} | **Gaps:** ${t.control_gaps||'—'}`,
+      `**Mitigation:** ${t.mitigation||''}`,
+      `**Compliance:** ${(t.compliance_impact||[]).join(', ')}`,
+      `**MITRE:** ${(t.mitre_techniques||[]).join(', ')}`,``
+    ]).flat(),
+    `## Compliance Gaps`,
+    ...(r.compliance_gaps||[]).map(g=>`- **${g.framework} ${g.control_ref}** [${g.priority}]: ${g.gap}`),
+    ``,`## Risk Register`,
+    ...(r.risk_register||[]).map(rk=>`- **${rk.risk_id}** (${rk.related_threat_id||''}): ${rk.risk_statement} | Inherent: ${rk.inherent_risk} → Residual: ${rk.residual_risk} | ${rk.treatment} | Owner: ${rk.owner||'—'}`),
+    ``,`## Recommended Controls`,
+    ...(r.recommended_controls||[]).map(c=>`- **[${(c.priority||'').replace('_',' ').toUpperCase()}] ${c.control}** [${c.category||''}] (${c.effort||'—'} effort)\n  ${c.description}${c.addresses_threats?.length?'\n  Addresses: '+c.addresses_threats.join(', '):''}`),
+    ``,`## Executive Recommendations`,
+    ...(r.executive_recommendations||[]).map((rec,i)=>`${i+1}. ${rec}`)
+  ].join('\n');
+  const blob=new Blob([lines],{type:'text/markdown'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download=`threat-model-${(r.meta?.name||'report').replace(/[^a-z0-9]/gi,'-')}.md`;
+  a.click();URL.revokeObjectURL(a.href);
+  toast('Word/Markdown downloaded','ok'); closeExportModal();
+}
+
+async function exportExcel() {
+  if (!currentReport) return;
+  try {
+    if (typeof XLSX === 'undefined') throw new Error('SheetJS not loaded — refresh and try again');
+    const r = currentReport;
+    const wb = XLSX.utils.book_new();
+    const hStyle = {font:{bold:true,color:{rgb:'FFFFFF'}},fill:{fgColor:{rgb:'0C1829'}}};
+
+    // Sheet 1: Overview
+    const ov = [
+      ['THREATAI — THREAT MODEL REPORT'],[''],
+      ['System Name', r.meta?.name||''],
+      ['Generated', new Date(r.meta?.created_at||Date.now()).toLocaleString()],
+      ['Application Type', r.meta?.appType||''],
+      ['Environment', r.meta?.env||''],
+      ['Overall Risk Score', (r.overall_risk_score||0)+'/100'],
+      ['Overall Risk Level', (r.overall_risk_level||'').toUpperCase()],
+      ['Total Threats', r.threats_summary?.total||0],
+      ['Critical', r.threats_summary?.critical||0],
+      ['High', r.threats_summary?.high||0],
+      ['Frameworks', (r.meta?.frameworks||[]).join(', ')],
+      ['Compliance', (r.meta?.compliance||[]).join(', ')],
+      [''],['Executive Summary'],[r.executive_summary||'']
+    ];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ov), 'Overview');
+
+    // Sheet 2: Threats
+    const thHead = ['ID','Title','Severity','STRIDE','Component','CVSS','DREAD','Likelihood','Description','Attack Scenario','Impact','Control Gaps','Mitigation','Priority'];
+    const thRows = (r.threats||[]).map(t=>[
+      t.id,t.title,(t.severity||'').toUpperCase(),t.stride_name||t.stride_category,
+      t.affected_component,t.cvss_score||0,t.dread_score||0,t.likelihood,
+      t.description,t.attack_scenario||t.attack_vector,t.impact,
+      t.control_gaps,t.mitigation,(t.priority||'').replace('_',' ')
+    ]);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([thHead,...thRows]), 'Threats');
+
+    // Sheet 3: Risk Register
+    const rrHead = ['Risk ID','Risk Statement','Likelihood','Impact','Inherent Risk','Controls','Residual Risk','Treatment','Owner'];
+    const rrRows = (r.risk_register||[]).map(rk=>[
+      rk.risk_id,rk.risk_statement,rk.likelihood,rk.impact,
+      (rk.inherent_risk||'').toUpperCase(),rk.controls_in_place,
+      (rk.residual_risk||'').toUpperCase(),rk.treatment,rk.owner
+    ]);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([rrHead,...rrRows]), 'Risk Register');
+
+    // Sheet 4: Compliance Gaps
+    const cgHead = ['Framework','Control Ref','Gap','Priority'];
+    const cgRows = (r.compliance_gaps||[]).map(g=>[g.framework,g.control_ref,g.gap,g.priority]);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([cgHead,...cgRows]), 'Compliance Gaps');
+
+    // Sheet 5: Controls
+    const rcHead = ['ID','Priority','Category','Control','Description','Effort','Impact'];
+    const rcRows = (r.recommended_controls||[]).map(c=>[
+      c.id,(c.priority||'').replace('_',' '),c.category,c.control,c.description,c.effort,c.impact
+    ]);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([rcHead,...rcRows]), 'Controls');
+
+    const wbout = XLSX.write(wb, {type:'array', bookType:'xlsx'});
+    const blob = new Blob([wbout], {type:'application/octet-stream'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = 'threat-model-'+(r.meta?.name||'report').replace(/[^a-z0-9]/gi,'-')+'.xlsx';
+    a.click(); URL.revokeObjectURL(a.href);
+    toast('Excel downloaded','ok'); closeExportModal();
+  } catch(e) { toast('Excel failed: '+e.message,'err'); }
+}
+
+async function exportPPT() {
+  if (!currentReport) return;
+  try {
+    if (typeof PptxGenJS === 'undefined') throw new Error('PptxGenJS not loaded — refresh and try again');
+    toast('Generating PowerPoint...','info');
+    const r = currentReport;
+    const prs = new PptxGenJS();
+    prs.layout = 'LAYOUT_WIDE';
+    prs.title = 'Threat Model: ' + (r.meta?.name||'');
+
+    const BG='060D1A',SURFACE='0C1829',CYAN='00AAFF',WHITE='E2E8F0',RED='FF4757',AMBER='FFB020',GREEN='00CC70',ORANGE='F07020';
+    const sC={critical:RED,high:AMBER,medium:ORANGE,low:'60A5FA'};
+    const rC=sC[r.overall_risk_level]||CYAN;
+    const ts=r.threats_summary||{};
+
+    // Slide 1: Cover
+    const s1=prs.addSlide(); s1.background={color:BG};
+    s1.addShape(prs.ShapeType.rect,{x:0,y:0,w:'100%',h:1.6,fill:{color:SURFACE}});
+    s1.addText('THREATAI — THREAT MODEL REPORT',{x:.5,y:.18,w:12,h:.3,fontSize:10,color:CYAN,bold:true,charSpacing:3});
+    s1.addText(r.meta?.name||'',{x:.5,y:.5,w:12,h:.85,fontSize:26,color:WHITE,bold:true,wrap:true});
+    s1.addText((r.meta?.appType||'')+' · '+(r.meta?.env||'')+' · '+new Date(r.meta?.created_at||Date.now()).toLocaleDateString(),{x:.5,y:1.35,w:12,h:.22,fontSize:11,color:'6B7FA3'});
+    const stats=[['RISK',r.overall_risk_score||0,rC],['CRITICAL',ts.critical||0,RED],['HIGH',ts.high||0,AMBER],['MEDIUM',ts.medium||0,ORANGE],['LOW',ts.low||0,'60A5FA']];
+    stats.forEach(([l,v,c],i)=>{
+      const x=.5+i*2.6;
+      s1.addShape(prs.ShapeType.rect,{x,y:1.9,w:2.2,h:1.0,fill:{color:SURFACE},line:{color:c,pt:1.5}});
+      s1.addText(String(v),{x,y:1.9,w:2.2,h:.65,fontSize:26,color:c,bold:true,align:'center',valign:'bottom'});
+      s1.addText(l,{x,y:2.55,w:2.2,h:.28,fontSize:8,color:'6B7FA3',align:'center',charSpacing:1.5});
+    });
+    if(r.executive_summary){
+      s1.addShape(prs.ShapeType.rect,{x:.5,y:3.1,w:12.3,h:.9,fill:{color:SURFACE},line:{color:'1E3554',pt:1}});
+      s1.addText(r.executive_summary.slice(0,300),{x:.65,y:3.15,w:12,h:.8,fontSize:11,color:'94A3B8',wrap:true,valign:'middle'});
+    }
+
+    // Slides: one per threat (up to 12)
+    const sN={S:'Spoofing',T:'Tampering',R:'Repudiation',I:'Info Disclosure',D:'Denial of Service',E:'Elevation of Privilege'};
+    (r.threats||[]).slice(0,12).forEach((t,i)=>{
+      const st=prs.addSlide(); st.background={color:BG};
+      const col=sC[t.severity]||WHITE;
+      st.addShape(prs.ShapeType.rect,{x:0,y:0,w:'100%',h:.06,fill:{color:col}});
+      st.addText('THREAT '+(i+1)+' — '+(t.severity||'').toUpperCase(),{x:.5,y:.12,w:10,h:.26,fontSize:9,color:col,bold:true,charSpacing:2});
+      st.addText(t.title||'',{x:.5,y:.45,w:12.3,h:.55,fontSize:17,color:WHITE,bold:true,wrap:true});
+      const rows=[['Description',t.description||'','94A3B8'],['Attack',t.attack_vector||'',RED],['Impact',t.impact||'',AMBER],['Gaps',t.control_gaps||'',ORANGE],['Mitigation',t.mitigation||'',GREEN]];
+      let yp=1.1;
+      rows.forEach(([l,v,lc])=>{
+        if(!v)return;
+        st.addText(l.toUpperCase(),{x:.5,y:yp,w:12.3,h:.2,fontSize:8,color:lc,bold:true,charSpacing:1.5});
+        st.addText(v.slice(0,160),{x:.5,y:yp+.2,w:12.3,h:.4,fontSize:11,color:'94A3B8',wrap:true});
+        yp+=.65;
+      });
+    });
+
+    // Compliance slide
+    if((r.compliance_gaps||[]).length){
+      const sc=prs.addSlide(); sc.background={color:BG};
+      sc.addText('COMPLIANCE GAPS',{x:.5,y:.2,w:12,h:.3,fontSize:10,color:CYAN,bold:true,charSpacing:3});
+      (r.compliance_gaps||[]).slice(0,8).forEach((g,i)=>{
+        const col=g.priority==='high'?RED:g.priority==='medium'?AMBER:'60A5FA';
+        const y=.65+i*.5;
+        sc.addShape(prs.ShapeType.rect,{x:.5,y,w:12.3,h:.42,fill:{color:SURFACE},line:{color:'1E3554',pt:1}});
+        sc.addText((g.framework||'')+' '+(g.control_ref||''),{x:.65,y:y+.04,w:2.2,h:.34,fontSize:10,color:CYAN,bold:true,valign:'middle'});
+        sc.addText(g.gap||'',{x:2.9,y:y+.04,w:8.5,h:.34,fontSize:10,color:'94A3B8',valign:'middle',wrap:true});
+      });
+    }
+
+    // Controls slide
+    if((r.recommended_controls||[]).length){
+      const src=prs.addSlide(); src.background={color:BG};
+      src.addText('RECOMMENDED CONTROLS',{x:.5,y:.2,w:12,h:.3,fontSize:10,color:CYAN,bold:true,charSpacing:3});
+      (r.recommended_controls||[]).slice(0,6).forEach((c,i)=>{
+        const col=c.priority==='immediate'?RED:c.priority==='short_term'?AMBER:'60A5FA';
+        const x=i%2===0?.5:6.8, y=.65+Math.floor(i/2)*1.5;
+        src.addShape(prs.ShapeType.rect,{x,y,w:5.9,h:1.3,fill:{color:SURFACE},line:{color:col,pt:1.5}});
+        src.addText(c.control||'',{x:x+.2,y:y+.1,w:5.5,h:.35,fontSize:12,color:WHITE,bold:true,wrap:true});
+        src.addText((c.description||'').slice(0,120),{x:x+.2,y:y+.52,w:5.5,h:.62,fontSize:10,color:'94A3B8',wrap:true});
+      });
+    }
+
+    // Download
+    const fname = 'threat-model-'+(r.meta?.name||'report').replace(/[^a-z0-9]/gi,'-')+'.pptx';
+    const blob = await prs.write({outputType:'blob'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = fname; a.click(); URL.revokeObjectURL(a.href);
+    toast('PowerPoint downloaded','ok'); closeExportModal();
+  } catch(e) { toast('PPT failed: '+e.message,'err'); }
+}
+
+function saveBackup() {
+  if (!currentReport) return;
+  const blob=new Blob([JSON.stringify(currentReport,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download=`tm-backup-${(currentReport.meta?.name||'report').replace(/[^a-z0-9]/gi,'-')}-${Date.now()}.json`;
+  a.click();URL.revokeObjectURL(a.href);
+  toast('Backup saved','ok'); closeExportModal();
+}
+
+function loadBackup(file) {
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try {
+      const data=JSON.parse(e.target.result);
+      if(!data.threats){toast('Invalid backup','err');return;}
+      currentReport=data; saveToHistory(data); renderReport(data);
+      document.getElementById('nav-report').style.display='';
+      showPage('report'); toast('Backup loaded','ok');
+    } catch{toast('Could not parse backup','err');}
+  };
+  reader.readAsText(file);
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// UTILITIES
+// ══════════════════════════════════════════════════════════════════════
+function setProgress(pct, title, phase) {
+  const card = document.getElementById('progress-card');
+  if (pct === false) { card.style.display='none'; document.getElementById('launch-btn').disabled=false; return; }
+  card.style.display='';
+  document.getElementById('prog-title').textContent = title||'';
+  document.getElementById('prog-phase').textContent = phase||'';
+  document.getElementById('prog-pct').textContent   = pct+'%';
+  document.getElementById('prog-bar').style.width   = pct+'%';
+}
+function clearForm() {
+  ['f-name','f-type','f-auth','f-env','f-desc','f-assets','f-boundaries','f-controls','f-notes'].forEach(id => {
+    const el=document.getElementById(id); if(el) el.value=el.tagName==='SELECT'?el.options[0]?.value||'':'';
+  });
+  uploadedFiles=[]; renderChips(); setErr('');
+}
+function setErr(msg) { document.getElementById('launch-err').textContent=msg; }
+function sleep(ms)   { return new Promise(r=>setTimeout(r,ms)); }
+function esc(s)      { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function timeAgo(iso) {
+  if (!iso) return '—';
+  const s=Math.floor((Date.now()-new Date(iso))/1000);
+  if(s<60) return 'just now'; if(s<3600) return Math.floor(s/60)+'m ago';
+  if(s<86400) return Math.floor(s/3600)+'h ago'; return Math.floor(s/86400)+'d ago';
+}
+function toast(msg, type) {
+  const el=document.createElement('div'); el.className=`toast ${type}`; el.textContent=msg;
+  document.getElementById('toast-container').appendChild(el); setTimeout(()=>el.remove(),4000);
+}
+
+</script>
+</body>
+</html>
